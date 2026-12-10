@@ -1,0 +1,86 @@
+# sgk3-rgb
+
+Linux lighting control for the **Sharkoon SKILLER MECH SGK3** keyboard
+(USB `0c45:8513`). The vendor ships a Windows-only tool, and it doesn't run
+under Wine. This is a single Python script with no dependencies that talks to
+the keyboard through `hidraw`.
+
+* Switch between the 19 built-in effects, with colour, brightness, speed and
+  direction.
+* Set per-key RGB colours.
+* Choose the active profile (0–2).
+* Back up and restore the keyboard's stored configuration.
+
+Everything is stored in the keyboard's own memory, so settings persist after a
+reboot and on other computers.
+
+The protocol is documented in [PROTOCOL.md](PROTOCOL.md).
+
+## Install
+
+```sh
+git clone https://github.com/<you>/sgk3-rgb && cd sgk3-rgb
+sudo cp 70-sgk3.rules /etc/udev/rules.d/
+sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
+```
+
+The udev rule grants the logged-in user access **only to the configuration
+interface**. The interface that carries your keystrokes stays root-only.
+Without the rule, run the script with `sudo`.
+
+## Usage
+
+```sh
+./sgk3.py backup original.json          # do this first
+./sgk3.py info                          # active profile + settings of the 3 profiles
+./sgk3.py mode static -c ff0000         # solid red
+./sgk3.py mode breathing -r             # breathing, random colours
+./sgk3.py mode wave -s 2 -d left        # wave, speed 2, leftwards
+./sgk3.py set -b 3                      # brightness only
+./sgk3.py profile 1                     # switch to profile 1
+./sgk3.py colors --fill 000030 esc=ff0000 w=00ff00 a=00ff00 s=00ff00 d=00ff00
+./sgk3.py keys                          # key names / LED indices
+./sgk3.py restore original.json
+```
+
+Commands act on the active profile unless you pass `-p N`. Add `-v` to print
+the raw packets.
+
+Effects: `wave clouds winding spectrum breathing static reactive ripple
+reactive-run snow flowers swift hurricane accumulate digital both-ways
+surmount fast-furious custom`.
+
+## Status
+
+Tested on one SGK3 with the ABNT2 (Brazilian) layout.
+
+**Working:**
+* read and write of the profile settings
+* static colour
+* per-key colours
+* the bottom-row LED map
+
+**Not done yet:**
+* Exact brightness and speed ranges.
+* USB polling rate: the field is known, but the value mapping isn't confirmed.
+* Key remapping and macros.
+
+Reports from other layouts (US, DE, …) are welcome. Open an issue with the
+output of `./sgk3.py -v info --raw`.
+
+## How it was made
+
+The protocol was recovered by static analysis of the official software
+(v1.01.04.10) and then checked against the real device. No vendor code,
+binaries or assets are in this repository. Not affiliated with Sharkoon.
+
+## Em português
+
+Controle de iluminação do Sharkoon SKILLER MECH SGK3 no Linux. Instale a regra
+udev como acima e use `./sgk3.py`. Os nomes de tecla do ABNT2 também funcionam:
+`cedilha`, `til`, `acento`, `abre_colchete`, `fecha_colchete`,
+`barra_invertida`, `altgr`.
+
+## License
+
+MIT

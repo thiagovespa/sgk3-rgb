@@ -232,8 +232,9 @@ class SGK3:
 
 
 # ------------------------------------------------------------ mapa de teclas
-# Índice do LED = linha * 21 + coluna. Extraído da tabela do software oficial.
-# As posições marcadas com "?" ainda não foram conferidas no teclado real.
+# Índice do LED = linha * 21 + coluna (grade 6 x 21). Tabela extraída do
+# software oficial; a fileira de baixo foi conferida no teclado real (ABNT2).
+# Os nomes seguem a posição física no padrão US/ISO; veja ABNT2_ALIASES.
 KEYMAP = {
     "esc": 0, "f1": 1, "f2": 2, "f3": 3, "f4": 4, "f5": 5, "f6": 6, "f7": 7,
     "f8": 8, "f9": 9, "f10": 10, "f11": 11, "f12": 12,
@@ -243,18 +244,36 @@ KEYMAP = {
     "ins": 35, "home": 36, "pgup": 37,
     "numlock": 38, "kp/": 39, "kp*": 40, "kp-": 41,
     "tab": 42, "q": 43, "w": 44, "e": 45, "r": 46, "t": 47, "y": 48, "u": 49,
-    "i": 50, "o": 51, "p": 52, "lbracket": 53, "rbracket": 54, "backslash": 55,
+    "i": 50, "o": 51, "p": 52, "lbracket": 53, "rbracket": 54, "iso_hash": 55,
     "del": 56, "end": 57, "pgdn": 58, "kp7": 59, "kp8": 60, "kp9": 61, "kp+": 62,
     "caps": 63, "a": 64, "s": 65, "d": 66, "f": 67, "g": 68, "h": 69, "j": 70,
     "k": 71, "l": 72, "semicolon": 73, "quote": 74, "enter": 76,
     "kp4": 80, "kp5": 81, "kp6": 82,
-    "lshift": 84, "iso": 85, "z": 86, "x": 87, "c": 88, "v": 89, "b": 90, "n": 91,
-    "m": 92, "comma": 93, "dot": 94, "slash": 95, "rshift": 97, "up": 99,
+    "lshift": 84, "iso_backslash": 85, "z": 86, "x": 87, "c": 88, "v": 89,
+    "b": 90, "n": 91, "m": 92, "comma": 93, "dot": 94, "slash": 95,
+    "rshift": 97, "up": 99,
     "kp1": 101, "kp2": 102, "kp3": 103, "kpenter": 104,
-    "lctrl": 105, "lwin": 106, "lalt": 107, "space": 111, "ralt": 112,
-    "fn": 113, "left": 119, "down": 120, "right": 121, "kp0": 123, "kp.": 124,
+    "lctrl": 105, "lwin": 106, "lalt": 107, "space": 108, "ralt": 109,
+    "menu": 111, "rctrl": 113, "left": 119, "down": 120, "right": 121,
+    "kp0": 123, "kp.": 124,
 }
-VALID_LEDS = sorted(set(KEYMAP.values()) | {108, 109})
+# Índice 112 existe na tabela do software, mas não acendeu nenhuma tecla no
+# teste (provavelmente o Fn, que não tem LED).
+
+# Nomes das teclas no layout ABNT2 (mesma posição física).
+ABNT2_ALIASES = {
+    "acento": "lbracket",      # ´ `
+    "abre_colchete": "rbracket",  # [ { ª
+    "fecha_colchete": "iso_hash",  # ] } º
+    "cedilha": "semicolon",    # ç
+    "til": "quote",            # ~ ^
+    "barra_invertida": "iso_backslash",  # \ |
+    "ponto_e_virgula": "slash",  # ; :
+    "altgr": "ralt",
+    "aspas": "grave",          # ' "
+}
+for _alias, _key in ABNT2_ALIASES.items():
+    KEYMAP[_alias] = KEYMAP[_key]
 
 
 # ------------------------------------------------------------------ CLI
@@ -384,8 +403,11 @@ def cmd_colors(kb: SGK3, a) -> None:
 
 
 def cmd_keys(_kb, _a) -> None:
-    for k, v in sorted(KEYMAP.items(), key=lambda kv: kv[1]):
-        print(f"{v:4d}  {k}")
+    names: dict[int, list[str]] = {}
+    for k, v in KEYMAP.items():
+        names.setdefault(v, []).append(k)
+    for v in sorted(names):
+        print(f"{v:4d}  {', '.join(names[v])}")
 
 
 def main(argv=None) -> int:
