@@ -19,7 +19,7 @@ The protocol is documented in [PROTOCOL.md](PROTOCOL.md).
 ## Install
 
 ```sh
-git clone https://github.com/<you>/sgk3-rgb && cd sgk3-rgb
+git clone https://github.com/thiagovespa/sgk3-rgb && cd sgk3-rgb
 sudo cp 70-sgk3.rules /etc/udev/rules.d/
 sudo udevadm control --reload && sudo udevadm trigger --subsystem-match=hidraw
 ```
