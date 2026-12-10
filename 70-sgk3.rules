@@ -1,0 +1,5 @@
+# Sharkoon SKILLER MECH SGK3 (0c45:8513): libera para o usuário logado SÓ a
+# interface de configuração (interface USB 1, usage page 0xFF1C). A interface 0
+# transporta as teclas digitadas e continua root-only, para não abrir caminho a
+# keylogger.
+SUBSYSTEM=="hidraw", DEVPATH=="*:1.1/0003:0C45:8513.*", TAG+="uaccess"

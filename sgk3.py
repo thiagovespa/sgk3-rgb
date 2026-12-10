@@ -76,7 +76,7 @@ MODES = {
 }
 MODE_BY_NAME = {v[0]: k for k, v in MODES.items()}
 
-POLLING = {0: 125, 1: 250, 2: 500, 3: 1000}
+GLOBAL_MODE_LIST = slice(0x10, 0x23)  # modos que o firmware anuncia
 
 
 class DeviceError(RuntimeError):
@@ -272,7 +272,7 @@ def describe_profile(i: int, b: bytes) -> str:
     return (f"perfil {i}: modo={mode[0]} ({mode[1]}) brilho={b[F_BRIGHTNESS]} "
             f"velocidade={b[F_SPEED]} direção={b[F_DIRECTION]} "
             f"cor_aleatória={'sim' if b[F_RANDOM] else 'não'} cor=#{r:02x}{g:02x}{bl:02x} "
-            f"polling={POLLING.get(b[F_POLLING], b[F_POLLING])}Hz")
+            f"polling(bruto)={b[F_POLLING]}")
 
 
 def cmd_info(kb: SGK3, a) -> None:
@@ -319,7 +319,11 @@ def target_profile(kb: SGK3, a) -> int:
 
 def cmd_mode(kb: SGK3, a) -> None:
     p = target_profile(kb, a)
-    fields = {F_MODE: bytes([MODE_BY_NAME[a.name]])}
+    mid = MODE_BY_NAME[a.name]
+    if mid not in kb.read_global()[GLOBAL_MODE_LIST]:
+        print(f"aviso: o firmware não anuncia o modo 0x{mid:02x}; enviando mesmo assim",
+              file=sys.stderr)
+    fields = {F_MODE: bytes([mid])}
     if a.color:
         fields[F_COLOR] = bytes(a.color)
         fields[F_RANDOM] = b"\x00"
@@ -345,8 +349,6 @@ def cmd_set(kb: SGK3, a) -> None:
     if a.color:
         fields[F_COLOR] = bytes(a.color)
         fields[F_RANDOM] = b"\x00"
-    if a.polling is not None:
-        fields[F_POLLING] = bytes([{125: 0, 250: 1, 500: 2, 1000: 3}[a.polling]])
     if not fields:
         sys.exit("nada para alterar")
     kb.set_fields(p, fields)
@@ -414,11 +416,10 @@ def main(argv=None) -> int:
     s.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
     s.set_defaults(fn=cmd_mode)
 
-    s = sub.add_parser("set", help="ajusta brilho/velocidade/cor/polling sem trocar o modo")
+    s = sub.add_parser("set", help="ajusta brilho/velocidade/cor sem trocar o modo")
     s.add_argument("-c", "--color", type=parse_color)
     s.add_argument("-b", "--brightness", type=int)
     s.add_argument("-s", "--speed", type=int)
-    s.add_argument("--polling", type=int, choices=[125, 250, 500, 1000])
     s.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
     s.set_defaults(fn=cmd_set)
 
