@@ -16,7 +16,7 @@ the keyboard through `hidraw`.
 Everything is stored in the keyboard's own memory, so settings persist after a
 reboot and on other computers.
 
-The protocol is documented in [PROTOCOL.md](PROTOCOL.md).
+The protocol is documented in [PROTOCOL.md](https://github.com/thiagovespa/sgk3-rgb/blob/master/PROTOCOL.md).
 
 **OpenRGB:** the lighting protocol is OpenRGB's existing "EVision" driver; only
 the PID was missing. Support was proposed in
