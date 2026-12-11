@@ -75,7 +75,7 @@ There are 3 profiles of `0x2a` bytes each, at offset `profile * 0x2a`.
 | offset | field | values |
 |---|---|---|
 | `00` | mode | see table below |
-| `01` | brightness | `0` = off, higher = brighter; factory value 5, 6 still gets brighter (upper limit not tested) |
+| `01` | brightness | `0` (off) to `5` (max, factory default). The firmware accepts 6–8, but they come out dimmer than 5 |
 | `02` | speed | `0` = fastest, higher = slower; 0–4 tested |
 | `03` | direction | `00` / `ff` |
 | `04` | random/rainbow colour | `00` = use colour below, `01` = random |

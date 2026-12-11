@@ -61,8 +61,8 @@ Tested on one SGK3 with the ABNT2 (Brazilian) layout.
 * the bottom-row LED map
 
 **Ranges:**
-* Brightness: `0` turns the lights off; higher values are brighter. The factory
-  default is 5, and 6 is still brighter. The maximum hasn't been tested.
+* Brightness: `0` (off) to `5` (maximum, the factory default). Values above 5
+  are accepted but come out dimmer, so the tool rejects them.
 * Speed: `0` is the fastest; higher values are slower. Values 0–4 were tested.
 
 **Not done yet:**
