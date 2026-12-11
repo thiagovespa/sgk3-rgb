@@ -1,0 +1,3 @@
+include 70-sgk3.rules PROTOCOL.md
+recursive-include data *
+recursive-include packaging *

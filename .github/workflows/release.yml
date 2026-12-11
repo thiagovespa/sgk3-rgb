@@ -1,0 +1,79 @@
+# A cada tag vX.Y.Z: gera .deb, .rpm (Fedora 44 e 45), .tar.gz e .whl e
+# publica tudo numa release do GitHub.
+name: release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  deb:
+    runs-on: ubuntu-latest
+    container: debian:trixie
+    steps:
+      - uses: actions/checkout@v4
+      - run: packaging/build-deb.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: deb
+          path: dist/*.deb
+
+  rpm:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        fedora: ["44", "45"]
+    container: fedora:${{ matrix.fedora }}
+    steps:
+      - run: dnf -y install rpm-build python3-devel systemd-rpm-macros desktop-file-utils tar
+      - uses: actions/checkout@v4
+      - run: packaging/build-rpm.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: rpm-fc${{ matrix.fedora }}
+          path: dist/*.rpm
+
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+      - run: pip install build && python -m build
+      - uses: actions/upload-artifact@v4
+        with:
+          name: python
+          path: dist/*
+
+  release:
+    needs: [deb, rpm, python]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cat > notes.md <<'NOTES'
+          | File | For |
+          |---|---|
+          | `sgk3-rgb_*_all.deb` | Debian 13+, Ubuntu 24.04+ (`sudo apt install ./sgk3-rgb_*_all.deb`) |
+          | `sgk3-rgb-*.fc44.noarch.rpm` | Fedora 44 (`sudo dnf install ./sgk3-rgb-*.fc44.noarch.rpm`) |
+          | `sgk3-rgb-*.fc45.noarch.rpm` | Fedora 45 |
+          | `sgk3_rgb-*.tar.gz` / `.whl` | any distribution, with pip or pipx (install the udev rule by hand; see README) |
+
+          Gentoo: `app-misc/sgk3-rgb` in the [vespa overlay](https://github.com/thiagovespa/vespa-overlay).
+
+          Close OpenRGB before using the tool: two programs talking to the keyboard at the same time make its firmware reset.
+          NOTES
+          gh release create "$GITHUB_REF_NAME" dist/* \
+            --repo "$GITHUB_REPOSITORY" \
+            --title "sgk3-rgb ${GITHUB_REF_NAME#v}" \
+            --notes-file notes.md

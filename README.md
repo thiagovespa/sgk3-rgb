@@ -35,6 +35,21 @@ sudo emerge app-misc/sgk3-rgb        # USE=gui (default) adds the graphical inte
 The package installs the `sgk3` and `sgk3-gui` commands, the menu entry and the
 udev rule.
 
+**Debian 13+ / Ubuntu 24.04+ and Fedora 44/45:** download the `.deb` or `.rpm` from
+the [latest release](https://github.com/thiagovespa/sgk3-rgb/releases/latest):
+
+```sh
+sudo apt install ./sgk3-rgb_*_all.deb             # Debian, Ubuntu
+sudo dnf install ./sgk3-rgb-*.fc45.noarch.rpm      # Fedora (pick fc44 or fc45)
+```
+
+These packages also install the udev rule and the menu entry.
+
+**Any distribution, with pipx:** `pipx install sgk3-rgb-*.tar.gz` (from the
+release). You then need to install the udev rule by hand, as in *From source*
+below. The GUI needs PyGObject, GTK 4 and libadwaita from your distribution;
+with pipx, use `pipx install --system-site-packages`.
+
 **From source:**
 
 ```sh

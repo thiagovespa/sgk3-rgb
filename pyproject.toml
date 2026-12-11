@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "sgk3-rgb"
-version = "0.1.2"
+version = "0.1.3"
 description = "Lighting, macros and key remapping for the Sharkoon SKILLER MECH SGK3 keyboard on Linux"
 readme = "README.md"
 license = "MIT"

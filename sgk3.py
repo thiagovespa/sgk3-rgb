@@ -8,7 +8,7 @@ Só usa a biblioteca padrão: fala com o teclado via /dev/hidrawN.
 """
 from __future__ import annotations
 
-__version__ = "0.1.2"
+__version__ = "0.1.3"
 
 import argparse
 import errno
@@ -147,6 +147,8 @@ class SGK3:
         self.timeout = timeout
         try:
             self.fd = os.open(self.path, os.O_RDWR)
+        except FileNotFoundError as e:
+            raise DeviceError(f"{self.path} não existe (teclado desconectado?)") from e
         except PermissionError as e:
             raise DeviceError(
                 f"sem permissão em {self.path}. Instale a regra udev (veja README) "
