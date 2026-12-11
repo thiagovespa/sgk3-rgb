@@ -832,6 +832,66 @@ def remap_reset(kb: SGK3, p: int, key: str | None = None) -> None:
         kb.end()
 
 
+# --- modo gamer ---
+
+GAMER_PROFILE = 2  # "Perfil 3" na interface
+GAMER_HIGHLIGHT = ["w", "a", "s", "d", "up", "down", "left", "right"]
+GAMER_ACTION = ["q", "e", "r", "f", "g", "z", "x", "c", "v", "tab", "lshift", "lctrl",
+                "lalt", "space", "1", "2", "3", "4", "5", "esc"]
+GAMER_DISABLE = ["lwin", "menu"]
+
+
+def _chat(msg: str, delay: int = 30) -> list:
+    return parse_combo("enter", delay) + text_events(msg, delay) + parse_combo("enter", delay)
+
+
+# nome: (tecla, descrição, ações, repetições)
+GAMER_MACROS = {
+    "gg": ("f9", "Enter, gg, Enter (mensagem no chat)", _chat("gg"), 1),
+    "glhf": ("f10", "Enter, glhf, Enter (mensagem no chat)", _chat("glhf"), 1),
+    "spam-e": ("f11", "aperta E 10 vezes (interagir/coletar)", parse_combo("e", 50), 10),
+}
+
+
+def gamer_apply(kb: SGK3, p: int = GAMER_PROFILE,
+                highlight=(255, 0, 0), action=(255, 80, 0), rest=(0, 255, 0),
+                disable=tuple(GAMER_DISABLE), macros=()) -> None:
+    """Configura o perfil p para jogar: cores, teclas desativadas e macros escolhidas."""
+    colors = [rest] * LEDS
+    for k in GAMER_ACTION:
+        colors[KEYMAP[k]] = action
+    for k in GAMER_HIGHLIGHT:
+        colors[KEYMAP[k]] = highlight
+    kb.write_colors(p, colors)
+    kb.set_fields(p, {F_MODE: bytes([MODE_BY_NAME["custom"]]), F_BRIGHTNESS: b"\x05",
+                      F_RANDOM: b"\x00"})
+    keymap = kb.read_keymap(p)
+    for k in GAMER_DISABLE:  # reabilita as que deixaram de ser desativadas
+        pos = matrix_position(k)
+        if k not in disable and bytes(keymap[pos * 3:pos * 3 + 3]) == b"\x02\x00\x00":
+            remap_reset(kb, p, k)
+    for name, (key, *_r) in GAMER_MACROS.items():  # tira as sugeridas desmarcadas
+        pos = matrix_position(key)
+        if name not in macros and _is_macro(keymap[pos * 3:pos * 3 + 3]):
+            macro_clear(kb, p, key)
+    for k in disable:
+        remap_set(kb, p, k, "none")
+    for name in macros:
+        key, _desc, acts, rep = GAMER_MACROS[name]
+        macro_set(kb, p, key, acts, rep)
+
+
+def gamer_undo(kb: SGK3, p: int = GAMER_PROFILE) -> None:
+    """Desfaz as teclas e macros do modo gamer (a iluminação fica)."""
+    keymap = kb.read_keymap(p)
+    for name, (key, *_r) in GAMER_MACROS.items():
+        pos = matrix_position(key)
+        if _is_macro(keymap[pos * 3:pos * 3 + 3]):
+            macro_clear(kb, p, key)
+    for k in GAMER_DISABLE:
+        remap_reset(kb, p, k)
+
+
 # --- comandos da CLI ---
 
 def cmd_macro_list(kb: SGK3, a) -> None:
@@ -882,6 +942,15 @@ def cmd_remap_reset(kb: SGK3, a) -> None:
         raise ValueError("informe a tecla ou --all")
     remap_reset(kb, p, None if a.all else a.key)
     print(f"perfil {p}: " + ("mapa inteiro de fábrica" if a.all else f"{a.key} de volta ao padrão"))
+
+
+def cmd_gamer_setup(kb: SGK3, a) -> None:
+    disable = [k for k, keep in (("lwin", a.keep_win), ("menu", a.keep_menu)) if not keep]
+    gamer_apply(kb, a.profile, disable=disable, macros=a.macro)
+    print(f"perfil {a.profile} configurado para jogar"
+          + (f"; desativadas: {', '.join(disable)}" if disable else "")
+          + (f"; macros: {', '.join(a.macro)}" if a.macro else ""))
+    print(f"use 'gamer on' para ativá-lo e 'gamer off' para voltar")
 
 
 def cmd_keys(_kb, _a) -> None:
@@ -979,6 +1048,26 @@ def main(argv=None) -> int:
     m.add_argument("--all", action="store_true")
     m.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
     m.set_defaults(fn=cmd_remap_reset)
+
+    s = sub.add_parser("gamer", help="modo gamer: configura um perfil para jogar")
+    gsub = s.add_subparsers(dest="gamer_cmd", required=True)
+    m = gsub.add_parser("setup", help="configura o perfil (padrão: perfil 3 = -p 2)")
+    m.add_argument("-p", "--profile", type=int, choices=range(PROFILES), default=GAMER_PROFILE)
+    m.add_argument("--keep-win", action="store_true", help="não desativa a tecla Windows")
+    m.add_argument("--keep-menu", action="store_true", help="não desativa a tecla Menu")
+    m.add_argument("--macro", action="append", default=[], choices=sorted(GAMER_MACROS),
+                   help="macro sugerida a incluir (pode repetir)")
+    m.set_defaults(fn=cmd_gamer_setup)
+    m = gsub.add_parser("on", help="ativa o perfil gamer")
+    m.add_argument("-p", "--profile", type=int, choices=range(PROFILES), default=GAMER_PROFILE)
+    m.set_defaults(fn=lambda kb, a: (kb.set_active_profile(a.profile),
+                                     print(f"perfil ativo: {a.profile}")))
+    m = gsub.add_parser("off", help="volta ao perfil 0 (o de uso diário)")
+    m.add_argument("--to", type=int, choices=range(PROFILES), default=0)
+    m.set_defaults(fn=lambda kb, a: (kb.set_active_profile(a.to), print(f"perfil ativo: {a.to}")))
+    m = gsub.add_parser("undo", help="tira teclas desativadas e macros do modo gamer do perfil")
+    m.add_argument("-p", "--profile", type=int, choices=range(PROFILES), default=GAMER_PROFILE)
+    m.set_defaults(fn=lambda kb, a: (gamer_undo(kb, a.profile), print("modo gamer desfeito")))
 
     s = sub.add_parser("keys", help="lista nomes de tecla e índices de LED")
     s.set_defaults(fn=cmd_keys, nodev=True)

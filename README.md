@@ -35,6 +35,43 @@ The udev rule grants the logged-in user access **only to the configuration
 interface**. The interface that carries your keystrokes stays root-only.
 Without the rule, run the script with `sudo`.
 
+## Graphical interface
+
+```sh
+./sgk3_gui.py
+```
+
+The interface needs GTK 4, libadwaita 1.5+ and PyGObject, which most desktops
+already have. It has five tabs:
+
+| Tab | What it does |
+|---|---|
+| Lighting | Effect, colour, brightness and speed for the profile you are editing |
+| Per-key colours | Paint the ABNT2 keyboard drawing |
+| Macros | Record, list and remove macros |
+| Keys | Remap or disable keys |
+| Gamer | Set up and switch to the gaming profile |
+
+The profile selector is in the header bar. Nothing is written to the keyboard
+until you click *Apply*.
+
+## Gamer mode
+
+Profile 3 becomes the gaming profile:
+
+* WASD and the arrow keys are red, the nearby action keys are orange, and the
+  remaining keys are green. You can change all three colours.
+* The Windows and Menu keys are disabled, in that profile only.
+* Optional suggested macros: F9 types `gg` in chat, F10 types `glhf`, and F11
+  presses E ten times.
+
+```sh
+./sgk3.py gamer setup --macro gg --macro glhf   # configure profile 3
+./sgk3.py gamer on                              # switch to it
+./sgk3.py gamer off                             # back to profile 1
+./sgk3.py gamer undo                            # remove its disabled keys and macros
+```
+
 ## Usage
 
 ```sh
@@ -60,6 +97,10 @@ Without the rule, run the script with `sudo`.
 ./sgk3.py restore original.json
 ```
 
+> **Close OpenRGB (or any other RGB tool) first.** If two programs send
+> commands at the same time, the firmware resets in the middle of a write. The
+> tool refuses to run while another process has the keyboard open.
+>
 > **Every write goes to the keyboard's flash memory.** The firmware has no
 > "direct" (volatile) mode, so a script that calls `colors` or `mode` in a loop
 > to animate effects wears the flash out and briefly interrupts typing. Set a
