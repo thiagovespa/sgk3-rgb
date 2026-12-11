@@ -67,8 +67,11 @@ Tested on one SGK3 with the ABNT2 (Brazilian) layout.
   Breathing mode one cycle took 1.64 s at 0, 11.4 s at 4, 14.0 s at 5,
   16.6 s at 6 and 26.5 s at 10 (≈ 1.6 s + 2.5 s per level), with no cap seen.
 
+**Not supported:**
+* USB polling rate: the app has a setting, but on this keyboard it changes
+  nothing measurable (see PROTOCOL.md).
+
 **Not done yet:**
-* USB polling rate: the field is known, but the value mapping isn't confirmed.
 * Key remapping and macros.
 
 Reports from other layouts (US, DE, …) are welcome. Open an issue with the

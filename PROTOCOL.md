@@ -81,7 +81,7 @@ There are 3 profiles of `0x2a` bytes each, at offset `profile * 0x2a`.
 | `04` | random/rainbow colour | `00` = use colour below, `01` = random |
 | `05..07` | colour | R, G, B |
 | `09..0b` | 3 bytes written along with per-key colours | unknown |
-| `0f` | USB polling rate | 4 options in the UI; `0` observed while the device reports 1000 Hz, mapping not confirmed |
+| `0f` | USB polling rate (per the app's UI, 4 options) | **No measurable effect on this SGK3.** With `0` and `3` (after replugging), `bInterval` stayed at 1 (1000 Hz), and key reports stayed quantised at ~5.7 ms in both cases. The ~5.7 ms is probably the matrix scan. Factory value: `0` |
 | `11` | flag (0/1) | unknown |
 | `12`, `13` | mode-7 specific flags | |
 | `19..1b`, `1c` | secondary colour + enable flag | |
