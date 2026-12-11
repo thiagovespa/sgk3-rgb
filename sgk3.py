@@ -29,11 +29,18 @@ CMD_READ_GLOBAL = 0x03
 CMD_WRITE_GLOBAL = 0x04
 CMD_READ_CONFIG = 0x05
 CMD_WRITE_CONFIG = 0x06
+CMD_READ_KEYMAP = 0x07
+CMD_WRITE_KEYMAP = 0x08
+CMD_READ_MACROS = 0x09
+CMD_WRITE_MACROS = 0x0A
 CMD_READ_COLORS = 0x10
 CMD_WRITE_COLORS = 0x11
 
 GLOBAL_SIZE = 0x2C
 GLOBAL_ACTIVE_PROFILE = 0x0A
+GLOBAL_MACRO_SIZE = 0x0B  # capacidade da memória de macros = valor << 7
+
+KEYMAP_SIZE = 0x17A  # 126 posições de matriz x 3 bytes, por perfil
 
 PROFILE_SIZE = 0x2A
 PROFILES = 3
@@ -198,6 +205,39 @@ class SGK3:
             offset += n
             data = data[n:]
 
+    def _read_area(self, cmd: int, offset: int, length: int) -> bytes:
+        out = b""
+        while length > 0:
+            n = min(length, CHUNK)
+            r = self.transfer(cmd, n, offset)
+            out += r[8:8 + n]
+            offset += n
+            length -= n
+        return out
+
+    def _write_area(self, cmd: int, offset: int, data: bytes) -> None:
+        while data:
+            n = min(len(data), CHUNK)
+            self.transfer(cmd, n, offset, data[:n])
+            offset += n
+            data = data[n:]
+
+    def read_keymap(self, p: int) -> bytearray:
+        return bytearray(self._read_area(CMD_READ_KEYMAP, p * KEYMAP_SIZE, KEYMAP_SIZE))
+
+    def write_keymap(self, p: int, data: bytes) -> None:
+        assert len(data) == KEYMAP_SIZE
+        self._write_area(CMD_WRITE_KEYMAP, p * KEYMAP_SIZE, data)
+
+    def macro_capacity(self) -> int:
+        return self.read_global()[GLOBAL_MACRO_SIZE] << 7
+
+    def read_macros(self) -> bytes:
+        return self._read_area(CMD_READ_MACROS, 0, self.macro_capacity())
+
+    def write_macros(self, blob: bytes) -> None:
+        self._write_area(CMD_WRITE_MACROS, 0, blob)
+
     def read_profile(self, p: int) -> bytes:
         return self.read_config(p * PROFILE_SIZE, PROFILE_SIZE)
 
@@ -274,6 +314,187 @@ ABNT2_ALIASES = {
 }
 for _alias, _key in ABNT2_ALIASES.items():
     KEYMAP[_alias] = KEYMAP[_key]
+
+
+# ------------------------------------------------------- teclas e macros
+# Mapa de teclas de fábrica (perfil 0 de um SGK3 ABNT2), 126 posições de
+# matriz (coluna*6 + linha) x 3 bytes. Entradas:
+#   02 02 uu  tecla HID (usage uu)      02 01 mm  modificador (máscara mm)
+#   03 lo hi  multimídia (consumer)     05 01 nn  executa a macro nn
+#   05 02 xx  Fn                        02 00 00  posição vazia
+FACTORY_KEYMAP = bytes.fromhex(
+    "02022902023502022b02023902010202010102023a02021e0202140202040202"
+    "6402010802023b02021f02021a02021602021d02010402023c02022002020802"
+    "020702021b02022c02023d02022102021502020902020602014002023e020222"
+    "02021702020a02021905020202023f02022302021c02020b0202050202650202"
+    "4002022402021802020d02021102018002024102022502020c02020e02021002"
+    "011002024202022602021202020f020236020000020243020227020213020233"
+    "02023702000002024402022d02022f02023402023802000002024502022e0202"
+    "3002000002028702000002000002022a02023102022802012002000002024602"
+    "024902024c02000002000002025002024702024a02024d020000020252020251"
+    "02024802024b02024e02000002000002024f03ea0002025302025f02025c0202"
+    "5902000003830102025402026002025d02025a02026203cd0002025502026102"
+    "025e02025b02026303e900020256020257020285020258020000"
+)
+assert len(FACTORY_KEYMAP) == KEYMAP_SIZE
+
+MODIFIERS = {"lctrl": 0x01, "lshift": 0x02, "lalt": 0x04, "lwin": 0x08,
+             "rctrl": 0x10, "rshift": 0x20, "ralt": 0x40, "rwin": 0x80}
+MOD_ALIASES = {"ctrl": "lctrl", "shift": "lshift", "alt": "lalt", "win": "lwin",
+               "super": "lwin", "altgr": "ralt"}
+
+HID = {"enter": 0x28, "esc": 0x29, "backspace": 0x2A, "tab": 0x2B, "space": 0x2C,
+       "minus": 0x2D, "equal": 0x2E, "lbracket": 0x2F, "rbracket": 0x30,
+       "iso_hash": 0x32, "semicolon": 0x33, "quote": 0x34, "grave": 0x35,
+       "comma": 0x36, "dot": 0x37, "slash": 0x38, "caps": 0x39,
+       "prtsc": 0x46, "scrlk": 0x47, "pause": 0x48, "ins": 0x49, "home": 0x4A,
+       "pgup": 0x4B, "del": 0x4C, "end": 0x4D, "pgdn": 0x4E, "right": 0x4F,
+       "left": 0x50, "down": 0x51, "up": 0x52, "numlock": 0x53, "kp/": 0x54,
+       "kp*": 0x55, "kp-": 0x56, "kp+": 0x57, "kpenter": 0x58, "kp0": 0x62,
+       "kp.": 0x63, "iso_backslash": 0x64, "menu": 0x65,
+       "abnt_slash": 0x87, "kp,": 0x85}
+HID.update({chr(ord("a") + i): 0x04 + i for i in range(26)})
+HID.update({str((i + 1) % 10): 0x1E + i for i in range(10)})
+HID.update({f"f{i}": 0x3A + i - 1 for i in range(1, 13)})
+HID.update({f"kp{i}": 0x59 + i - 1 for i in range(1, 10)})
+for _alias, _key in ABNT2_ALIASES.items():
+    if _key in HID:
+        HID[_alias] = HID[_key]
+
+# Caracteres digitáveis por --text no layout ABNT2: char -> (tecla, shift)
+ABNT2_TEXT = {c: (c, False) for c in "abcdefghijklmnopqrstuvwxyz0123456789"}
+ABNT2_TEXT.update({c.upper(): (c, True) for c in "abcdefghijklmnopqrstuvwxyz"})
+ABNT2_TEXT.update({
+    " ": ("space", False), "\n": ("enter", False), "\t": ("tab", False),
+    "-": ("minus", False), "_": ("minus", True), "=": ("equal", False),
+    "+": ("equal", True), ",": ("comma", False), "<": ("comma", True),
+    ".": ("dot", False), ">": ("dot", True), ";": ("slash", False),
+    ":": ("slash", True), "'": ("grave", False), '"': ("grave", True),
+    "[": ("rbracket", False), "{": ("rbracket", True),
+    "]": ("iso_hash", False), "}": ("iso_hash", True),
+    "\\": ("iso_backslash", False), "|": ("iso_backslash", True),
+    "/": ("abnt_slash", False), "?": ("abnt_slash", True),
+    "ç": ("semicolon", False), "Ç": ("semicolon", True),
+    "!": ("1", True), "@": ("2", True), "#": ("3", True), "$": ("4", True),
+    "%": ("5", True), "&": ("7", True), "*": ("8", True), "(": ("9", True),
+    ")": ("0", True),
+})
+
+ACT_KEY, ACT_CONSUMER, ACT_MOUSE = 0x2000, 0x3000, 0x4000
+ACT_PRESS = 0x8000  # conferido no teclado: sem este bit a ação é "soltar"
+MACRO_MAGIC = b"\xaa\x55"
+MACRO_HEADER = 0x10
+
+
+def resolve_key(name: str) -> tuple[int, int]:
+    """nome -> (tipo, valor): (1, máscara) para modificador, (2, usage) para tecla."""
+    n = name.lower()
+    n = MOD_ALIASES.get(n, n)
+    if n in MODIFIERS:
+        return 1, MODIFIERS[n]
+    if n in HID:
+        return 2, HID[n]
+    raise ValueError(f"tecla desconhecida: {name}")
+
+
+def matrix_position(name: str) -> int:
+    """Posição na matriz da tecla física `name`, pelo mapa de fábrica."""
+    kind, val = resolve_key(name)
+    entry = bytes([0x02, kind, val])
+    for pos in range(KEYMAP_SIZE // 3):
+        if FACTORY_KEYMAP[pos * 3:pos * 3 + 3] == entry:
+            return pos
+    raise ValueError(f"tecla {name} não encontrada no mapa de fábrica")
+
+
+def key_events(name: str, delay: int) -> list[tuple[int, int, int]]:
+    """Ações (tipo|flags, delay_ms, valor) para apertar e soltar uma tecla."""
+    kind, val = resolve_key(name)
+    w1 = (kind) | (val << 8)
+    return [(ACT_KEY | ACT_PRESS, delay, w1), (ACT_KEY, delay, w1)]
+
+
+def parse_combo(combo: str, delay: int) -> list[tuple[int, int, int]]:
+    """'ctrl+shift+t' -> aperta ctrl, shift, t e solta na ordem inversa."""
+    keys = combo.split("+")
+    acts = []
+    for k in keys:
+        kind, val = resolve_key(k)
+        acts.append((ACT_KEY | ACT_PRESS, delay, kind | (val << 8)))
+    for k in reversed(keys):
+        kind, val = resolve_key(k)
+        acts.append((ACT_KEY, delay, kind | (val << 8)))
+    return acts
+
+
+def text_events(text: str, delay: int) -> list[tuple[int, int, int]]:
+    acts = []
+    for ch in text:
+        if ch not in ABNT2_TEXT:
+            raise ValueError(f"caractere sem mapeamento ABNT2: {ch!r}")
+        key, shift = ABNT2_TEXT[ch]
+        acts += parse_combo(f"lshift+{key}" if shift else key, delay)
+    return acts
+
+
+def build_macro_blob(macros: list[dict]) -> bytes:
+    """macros: [{'repeat': n, 'actions': [(flags, delay_ms, w1), ...]}]"""
+    n = len(macros)
+    body = bytearray()
+    offsets = []
+    base = MACRO_HEADER + 2 * n
+    for m in macros:
+        offsets.append(base + len(body))
+        acts = m["actions"]
+        body += len(acts).to_bytes(2, "little") + bytes([m["repeat"] & 0xFF, 0])
+        for flags, delay, w1 in acts:
+            w0 = flags | (min(delay // 10, 0xFFF))
+            body += w0.to_bytes(2, "little") + w1.to_bytes(2, "little")
+    total = base + len(body)
+    head = bytearray(MACRO_HEADER)
+    head[0:2] = MACRO_MAGIC
+    head[2:4] = total.to_bytes(2, "little")
+    head[4:6] = n.to_bytes(2, "little")
+    head[6:8] = (0).to_bytes(2, "little")  # sem nomes
+    return bytes(head) + b"".join(o.to_bytes(2, "little") for o in offsets) + bytes(body)
+
+
+def parse_macro_blob(blob: bytes) -> list[dict]:
+    if blob[:2] != MACRO_MAGIC:
+        return []  # memória vazia (ff ff ...)
+    n = int.from_bytes(blob[4:6], "little")
+    has_names = int.from_bytes(blob[6:8], "little")
+    out = []
+    for i in range(n):
+        off = int.from_bytes(blob[MACRO_HEADER + 2 * i:MACRO_HEADER + 2 * i + 2], "little")
+        cnt = int.from_bytes(blob[off:off + 2], "little")
+        rep, name_len = blob[off + 2], blob[off + 3]
+        acts = []
+        p = off + 4
+        for _ in range(cnt):
+            w0 = int.from_bytes(blob[p:p + 2], "little")
+            w1 = int.from_bytes(blob[p + 2:p + 4], "little")
+            acts.append((w0 & 0xF000, (w0 & 0xFFF) * 10, w1))
+            p += 4
+        name = blob[p:p + 2 * name_len].decode("utf-16-le") if has_names else ""
+        out.append({"repeat": rep, "actions": acts, "name": name})
+    return out
+
+
+def describe_action(flags: int, delay: int, w1: int) -> str:
+    up = "aperta" if flags & ACT_PRESS else "solta"
+    t = flags & 0x7000
+    if t == ACT_KEY:
+        kind, val = w1 & 0xFF, w1 >> 8
+        table = MODIFIERS if kind == 1 else {k: v for k, v in HID.items()
+                                             if k not in ABNT2_ALIASES}
+        name = next((k for k, v in table.items() if v == val), f"0x{val:02x}")
+        return f"{up} {name} ({delay} ms)"
+    if t == ACT_CONSUMER:
+        return f"{up} multimídia 0x{w1:04x} ({delay} ms)"
+    if t == ACT_MOUSE:
+        return f"{up} mouse 0x{w1:04x} ({delay} ms)"
+    return f"? {flags:04x} {w1:04x}"
 
 
 # ------------------------------------------------------------------ CLI
@@ -402,6 +623,93 @@ def cmd_colors(kb: SGK3, a) -> None:
     print(f"cores por tecla gravadas no perfil {p}")
 
 
+def _macro_users(keymaps: list[bytearray]) -> dict[int, list[tuple[int, int]]]:
+    users: dict[int, list[tuple[int, int]]] = {}
+    for p, km in enumerate(keymaps):
+        for pos in range(KEYMAP_SIZE // 3):
+            if km[pos * 3] == 0x05 and km[pos * 3 + 1] == 0x01:
+                users.setdefault(km[pos * 3 + 2], []).append((p, pos))
+    return users
+
+
+def _pos_name(pos: int) -> str:
+    entry = FACTORY_KEYMAP[pos * 3:pos * 3 + 3]
+    if entry[0] == 0x02 and entry[1] in (1, 2):
+        table = MODIFIERS if entry[1] == 1 else HID
+        for k, v in table.items():
+            if v == entry[2] and k not in ABNT2_ALIASES:
+                return k
+    return f"pos{pos}"
+
+
+def cmd_macro_list(kb: SGK3, a) -> None:
+    macros = parse_macro_blob(kb.read_macros())
+    users = _macro_users([kb.read_keymap(p) for p in range(PROFILES)])
+    if not macros:
+        print("nenhuma macro gravada")
+    for i, m in enumerate(macros):
+        keys = ", ".join(f"{_pos_name(pos)} (perfil {p})" for p, pos in users.get(i, []))
+        print(f"macro {i}: repetições={m['repeat']} teclas=[{keys or 'nenhuma'}]"
+              + (f" nome={m['name']!r}" if m["name"] else ""))
+        for act in m["actions"]:
+            print("   ", describe_action(*act))
+
+
+def cmd_macro_set(kb: SGK3, a) -> None:
+    p = target_profile(kb, a)
+    pos = matrix_position(a.key)
+    if a.text is not None:
+        acts = text_events(a.text, a.delay)
+    else:
+        acts = [act for combo in a.keys for act in parse_combo(combo, a.delay)]
+    macros = parse_macro_blob(kb.read_macros())
+    km = kb.read_keymap(p)
+    cur = km[pos * 3:pos * 3 + 3]
+    if cur[0] == 0x05 and cur[1] == 0x01 and cur[2] < len(macros):
+        idx = cur[2]
+        macros[idx] = {"repeat": a.repeat, "actions": acts, "name": ""}
+    else:
+        idx = len(macros)
+        macros.append({"repeat": a.repeat, "actions": acts, "name": ""})
+    blob = build_macro_blob(macros)
+    cap = kb.macro_capacity()
+    if len(blob) > cap:
+        sys.exit(f"macros ocupariam {len(blob)} bytes; a memória tem {cap}")
+    km[pos * 3:pos * 3 + 3] = bytes([0x05, 0x01, idx])
+    kb.begin()
+    try:
+        kb.write_macros(blob)
+        kb.write_keymap(p, bytes(km))
+    finally:
+        kb.end()
+    print(f"macro {idx} ({len(acts)} ações) gravada na tecla {a.key}, perfil {p}")
+
+
+def cmd_macro_clear(kb: SGK3, a) -> None:
+    p = target_profile(kb, a)
+    pos = matrix_position(a.key)
+    keymaps = [kb.read_keymap(q) for q in range(PROFILES)]
+    cur = keymaps[p][pos * 3:pos * 3 + 3]
+    if not (cur[0] == 0x05 and cur[1] == 0x01):
+        sys.exit(f"a tecla {a.key} não tem macro no perfil {p}")
+    keymaps[p][pos * 3:pos * 3 + 3] = FACTORY_KEYMAP[pos * 3:pos * 3 + 3]
+    macros = parse_macro_blob(kb.read_macros())
+    users = _macro_users(keymaps)
+    keep = [i for i in range(len(macros)) if i in users]
+    remap = {old: new for new, old in enumerate(keep)}
+    for old, uses in users.items():
+        for q, ps in uses:
+            keymaps[q][ps * 3 + 2] = remap[old]
+    kb.begin()
+    try:
+        kb.write_macros(build_macro_blob([macros[i] for i in keep]))
+        for q in range(PROFILES):
+            kb.write_keymap(q, bytes(keymaps[q]))
+    finally:
+        kb.end()
+    print(f"tecla {a.key} voltou ao padrão no perfil {p}")
+
+
 def cmd_keys(_kb, _a) -> None:
     names: dict[int, list[str]] = {}
     for k, v in KEYMAP.items():
@@ -461,6 +769,26 @@ def main(argv=None) -> int:
     s.add_argument("--no-mode", action="store_true", help="não muda o modo para custom")
     s.set_defaults(fn=cmd_colors)
 
+    s = sub.add_parser("macro", help="macros gravadas no teclado")
+    msub = s.add_subparsers(dest="macro_cmd", required=True)
+    m = msub.add_parser("list", help="lista as macros e as teclas que as disparam")
+    m.set_defaults(fn=cmd_macro_list)
+    m = msub.add_parser("set", help="grava uma macro numa tecla")
+    m.add_argument("key", help="tecla que dispara (ex.: pause, f12, kp0)")
+    g = m.add_mutually_exclusive_group(required=True)
+    g.add_argument("--text", help="texto a digitar (layout ABNT2)")
+    g.add_argument("--keys", nargs="+", metavar="COMBO",
+                   help="sequência de combinações, ex.: ctrl+c ctrl+v enter")
+    m.add_argument("--repeat", type=int, default=1, choices=range(1, 256), metavar="1-255")
+    m.add_argument("--delay", type=int, default=10, metavar="MS",
+                   help="atraso de cada ação, múltiplo de 10 ms (padrão 10)")
+    m.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
+    m.set_defaults(fn=cmd_macro_set)
+    m = msub.add_parser("clear", help="tira a macro de uma tecla")
+    m.add_argument("key")
+    m.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
+    m.set_defaults(fn=cmd_macro_clear)
+
     s = sub.add_parser("keys", help="lista nomes de tecla e índices de LED")
     s.set_defaults(fn=cmd_keys, nodev=True)
 
@@ -471,7 +799,7 @@ def main(argv=None) -> int:
             return 0
         with SGK3(a.device, a.verbose) as kb:
             a.fn(kb, a)
-    except DeviceError as e:
+    except (DeviceError, ValueError) as e:
         print(f"erro: {e}", file=sys.stderr)
         return 1
     except OSError as e:

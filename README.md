@@ -9,6 +9,7 @@ the keyboard through `hidraw`.
   direction.
 * Set per-key RGB colours.
 * Choose the active profile (0–2).
+* Store macros in the keyboard (text or key sequences, with repeat and delay).
 * Back up and restore the keyboard's stored configuration.
 
 Everything is stored in the keyboard's own memory, so settings persist after a
@@ -40,6 +41,11 @@ Without the rule, run the script with `sudo`.
 ./sgk3.py profile 1                     # switch to profile 1
 ./sgk3.py colors --fill 000030 esc=ff0000 w=00ff00 a=00ff00 s=00ff00 d=00ff00
 ./sgk3.py keys                          # key names / LED indices
+./sgk3.py macro set pause --text 'Oi!'               # Pause types "Oi!" (ABNT2)
+./sgk3.py macro set scrlk --keys ctrl+c ctrl+v enter # key sequence
+./sgk3.py macro set f12 --text ab --repeat 3 --delay 300
+./sgk3.py macro list
+./sgk3.py macro clear pause
 ./sgk3.py restore original.json
 ```
 
@@ -59,6 +65,7 @@ Tested on one SGK3 with the ABNT2 (Brazilian) layout.
 * static colour
 * per-key colours
 * the bottom-row LED map
+* macros: text, key combos, repeat and delay (stored in the keyboard)
 
 **Ranges:**
 * Brightness: `0` (off) to `5` (maximum, the factory default). Values above 5
@@ -72,7 +79,9 @@ Tested on one SGK3 with the ABNT2 (Brazilian) layout.
   nothing measurable (see PROTOCOL.md).
 
 **Not done yet:**
-* Key remapping and macros.
+* Plain key remapping. The keymap format is documented, but there is no
+  command for it yet.
+* `--text` only knows the ABNT2 layout.
 
 Reports from other layouts (US, DE, …) are welcome. Open an issue with the
 output of `./sgk3.py -v info --raw`.

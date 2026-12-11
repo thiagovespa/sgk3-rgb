@@ -45,7 +45,11 @@ offset  0     1    2    3    4     5    6    7       8 .. 63
 | `06` | write config | ≤`38` | byte offset | |
 | `10` | read colors | ≤`36` | byte offset | per-key RGB area (unused by the app) |
 | `11` | write colors | ≤`36` | byte offset | per-key RGB area |
-| `07`–`0a`, `0b`–`0e`, `0f` | – | | | key remapping and macros; not documented here |
+| `07` | read keymap | ≤`38` | `profile*0x17a + n` | see "Keymap" below |
+| `08` | write keymap | ≤`38` | `profile*0x17a + n` | |
+| `09` | read macros | ≤`38` | byte offset | see "Macros" below |
+| `0a` | write macros | ≤`38` | byte offset | |
+| `0b`–`0e`, `0f` | – | | | not used for lighting or macros; not documented |
 
 Reads (`03`, `05`) are standalone. The app wraps writes as
 `01`, one or more of `06` or `11`, then `02`.
@@ -141,3 +145,51 @@ Other verified LEDs:
 | 97 | Right Shift |
 
 `sgk3.py keys` prints the full map.
+
+## Keymap (cmd 07/08)
+
+Each profile has `0x17a` bytes: 126 matrix positions × 3 bytes, at offset
+`profile * 0x17a`. A position is `column * 6 + row` of the switch matrix. This
+is **not** the LED index.
+
+| entry | meaning |
+|---|---|
+| `02 02 uu` | HID keyboard usage `uu` |
+| `02 01 mm` | modifier, mask `mm` (`01` LCtrl, `02` LShift, `04` LAlt, `08` LGUI, `10` RCtrl, `20` RShift, `40` RAlt, `80` RGUI) |
+| `03 lo hi` | consumer usage (`e9 00` Vol+, `ea 00` Vol−, `cd 00` Play/Pause, `83 01` Media player) |
+| `05 01 nn` | run macro `nn` |
+| `05 02 xx` | Fn |
+| `02 00 00` | unused matrix position |
+| `ff ff ff` | never written; the firmware falls back to the default |
+
+The factory keymap of an ABNT2 unit is embedded in `sgk3.py` (`FACTORY_KEYMAP`).
+
+## Macros (cmd 09/0a)
+
+There is a single macro area shared by all profiles. Its size is
+`global[0x0b] << 7` (`0x50 << 7` = 10240 bytes on this unit). An empty area
+reads as `ff`. The app writes the area and the keymap inside one `01` … `02`
+batch.
+
+```
+0x00  aa 55            magic
+0x02  u16 total size   (header + offset table + macros)
+0x04  u16 N            number of macros
+0x06  u16 names flag   1 = each macro ends with a UTF-16 name
+0x08  8 bytes          zero
+0x10  u16 offset[N]    absolute offset of each macro
+...   macro:
+        u16 action count
+        u8  repeat count
+        u8  name length (UTF-16 chars, 0 without names)
+        action[count], 4 bytes each:
+          u16 w0 = delay/10 ms (bits 0-11)
+                 | 0x2000 keyboard / 0x3000 consumer / 0x4000 mouse
+                 | 0x8000 = PRESS (without it the action is a release)
+          u16 w1 = keyboard: byte 01 + modifier mask, or byte 02 + HID usage
+                   consumer: usage
+        name (optional)
+```
+
+Verified on hardware: text with Shift, `repeat`, 300 ms delays, two macros at
+once, and removing a macro, which re-indexes the others.
