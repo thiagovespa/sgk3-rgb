@@ -160,7 +160,7 @@ is **not** the LED index.
 | `05 01 nn` | run macro `nn` |
 | `05 02 xx` | Fn |
 | `02 00 00` | unused matrix position |
-| `ff ff ff` | never written; the firmware falls back to the default |
+| `ff ff ff` | never written. **The key is dead**: the firmware does not fall back to the default. Profiles 2 and 3 came from the factory with such ranges (Backspace, Enter, arrows, numpad on profile 2; Esc, Tab, Caps on profile 3). Tools must write the factory entry there. |
 
 The factory keymap of an ABNT2 unit is embedded in `sgk3.py` (`FACTORY_KEYMAP`).
 

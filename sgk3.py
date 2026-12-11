@@ -251,7 +251,7 @@ class SGK3:
 
     def write_keymap(self, p: int, data: bytes) -> None:
         assert len(data) == KEYMAP_SIZE
-        self._write_area(CMD_WRITE_KEYMAP, p * KEYMAP_SIZE, data)
+        self._write_area(CMD_WRITE_KEYMAP, p * KEYMAP_SIZE, heal_keymap(data))
 
     def macro_capacity(self) -> int:
         return self.read_global()[GLOBAL_MACRO_SIZE] << 7
@@ -420,6 +420,19 @@ ACT_KEY, ACT_CONSUMER, ACT_MOUSE = 0x2000, 0x3000, 0x4000
 ACT_PRESS = 0x8000  # conferido no teclado: sem este bit a ação é "soltar"
 MACRO_MAGIC = b"\xaa\x55"
 MACRO_HEADER = 0x10
+
+
+def heal_keymap(km: bytes) -> bytes:
+    """Troca entradas com ff (área nunca gravada) pela tecla de fábrica.
+
+    Conferido no teclado: ff ff ff NÃO é "use o padrão" - a tecla fica morta.
+    Perfis 2 e 3 de fábrica vieram com trechos assim (Backspace, Enter, setas...).
+    """
+    out = bytearray(km)
+    for i in range(KEYMAP_SIZE // 3):
+        if 0xFF in out[i * 3:i * 3 + 3]:
+            out[i * 3:i * 3 + 3] = FACTORY_KEYMAP[i * 3:i * 3 + 3]
+    return bytes(out)
 
 
 def resolve_key(name: str) -> tuple[int, int]:
@@ -767,8 +780,8 @@ def target_entry(name: str) -> bytes:
 
 
 def describe_entry(e: bytes) -> str:
-    if e == b"\xff\xff\xff":
-        return "padrão (não gravado)"
+    if 0xFF in e:
+        return "morta (nunca gravada)"
     if e == b"\x02\x00\x00":
         return "desativada"
     if e[0] == 0x02 and e[1] in (1, 2):
@@ -791,7 +804,9 @@ def remap_diffs(kb: SGK3, p: int) -> list[tuple[str, str]]:
     out = []
     for pos in range(KEYMAP_SIZE // 3):
         cur, fac = bytes(km[pos * 3:pos * 3 + 3]), FACTORY_KEYMAP[pos * 3:pos * 3 + 3]
-        if cur != fac and 0xFF not in cur[1:]:  # ff = nunca gravado (usa o padrão)
+        if 0xFF in cur and fac[1] != 0:
+            out.append((_pos_name(pos), "MORTA (área nunca gravada; 'remap reset' conserta)"))
+        elif cur != fac and 0xFF not in cur:
             out.append((_pos_name(pos), describe_entry(cur)))
     return out
 
