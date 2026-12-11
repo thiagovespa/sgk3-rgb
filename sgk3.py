@@ -108,6 +108,25 @@ def find_device() -> str:
     raise DeviceError("SGK3 (0c45:8513) não encontrado.")
 
 
+def other_users(path: str) -> list[str]:
+    """Outros processos (do mesmo usuário) com o hidraw aberto, ex.: OpenRGB."""
+    me = os.getpid()
+    found = []
+    for fd_dir in glob.glob("/proc/[0-9]*/fd"):
+        pid = int(fd_dir.split("/")[2])
+        if pid == me:
+            continue
+        try:
+            for fd in os.listdir(fd_dir):
+                if os.readlink(os.path.join(fd_dir, fd)) == path:
+                    with open(f"/proc/{pid}/comm") as f:
+                        found.append(f"{f.read().strip()} (pid {pid})")
+                    break
+        except OSError:
+            continue
+    return found
+
+
 def checksum(pkt: bytearray) -> None:
     s = sum(pkt[3:PACKET])
     pkt[1] = s & 0xFF
@@ -117,6 +136,11 @@ def checksum(pkt: bytearray) -> None:
 class SGK3:
     def __init__(self, path: str | None = None, verbose: bool = False, timeout: float = 1.0):
         self.path = path or find_device()
+        busy = other_users(self.path)
+        if busy:
+            raise DeviceError(
+                f"outro programa está usando o teclado: {', '.join(busy)}. Feche-o antes - "
+                "comandos de dois programas ao mesmo tempo fazem o firmware reiniciar.")
         self.verbose = verbose
         self.timeout = timeout
         try:
@@ -233,7 +257,15 @@ class SGK3:
         return self.read_global()[GLOBAL_MACRO_SIZE] << 7
 
     def read_macros(self) -> bytes:
-        return self._read_area(CMD_READ_MACROS, 0, self.macro_capacity())
+        """Lê só o trecho usado da memória de macros (o cabeçalho diz o tamanho)."""
+        head = self._read_area(CMD_READ_MACROS, 0, CHUNK)
+        if head[:2] != MACRO_MAGIC:
+            return head  # vazia
+        total = int.from_bytes(head[2:4], "little")
+        cap = self.macro_capacity()
+        if total <= len(head) or total > cap:
+            return head[:max(total, MACRO_HEADER)] if total <= len(head) else head
+        return head + self._read_area(CMD_READ_MACROS, CHUNK, total - CHUNK)
 
     def write_macros(self, blob: bytes) -> None:
         self._write_area(CMD_WRITE_MACROS, 0, blob)
@@ -256,6 +288,10 @@ class SGK3:
                 self.write_config(p * PROFILE_SIZE + off, val)
         finally:
             self.end()
+
+    def read_colors(self, p: int) -> list[tuple[int, int, int]]:
+        flat = self._read_area(CMD_READ_COLORS, p * COLORS_PER_PROFILE, LEDS * 3)
+        return [tuple(flat[i * 3:i * 3 + 3]) for i in range(LEDS)]
 
     def write_colors(self, p: int, colors: list[tuple[int, int, int]]) -> None:
         """colors: LEDS tuplas (r,g,b) na ordem do índice de LED."""
@@ -642,72 +678,76 @@ def _pos_name(pos: int) -> str:
     return f"pos{pos}"
 
 
-def cmd_macro_list(kb: SGK3, a) -> None:
+def _is_macro(e) -> bool:
+    return e[0] == 0x05 and e[1] == 0x01
+
+
+# --- API usada pela CLI e pela interface gráfica (erros viram ValueError) ---
+
+def list_macros(kb: SGK3) -> list[dict]:
+    """Macros gravadas, cada uma com 'keys': [(perfil, nome_da_tecla), ...]."""
     macros = parse_macro_blob(kb.read_macros())
     users = _macro_users([kb.read_keymap(p) for p in range(PROFILES)])
-    if not macros:
-        print("nenhuma macro gravada")
     for i, m in enumerate(macros):
-        keys = ", ".join(f"{_pos_name(pos)} (perfil {p})" for p, pos in users.get(i, []))
-        print(f"macro {i}: repetições={m['repeat']} teclas=[{keys or 'nenhuma'}]"
-              + (f" nome={m['name']!r}" if m["name"] else ""))
-        for act in m["actions"]:
-            print("   ", describe_action(*act))
+        m["keys"] = [(p, _pos_name(pos)) for p, pos in users.get(i, [])]
+    return macros
 
 
-def cmd_macro_set(kb: SGK3, a) -> None:
-    p = target_profile(kb, a)
-    pos = matrix_position(a.key)
-    if a.text is not None:
-        acts = text_events(a.text, a.delay)
-    else:
-        acts = [act for combo in a.keys for act in parse_combo(combo, a.delay)]
+def macro_set(kb: SGK3, p: int, key: str, acts: list, repeat: int = 1) -> int:
+    """Grava (ou substitui) a macro da tecla `key` no perfil p. Devolve o índice."""
+    if not acts:
+        raise ValueError("a macro não tem ações")
+    pos = matrix_position(key)
     macros = parse_macro_blob(kb.read_macros())
     km = kb.read_keymap(p)
     cur = km[pos * 3:pos * 3 + 3]
-    if cur[0] == 0x05 and cur[1] == 0x01 and cur[2] < len(macros):
+    entry = {"repeat": repeat, "actions": acts, "name": ""}
+    if _is_macro(cur) and cur[2] < len(macros):
         idx = cur[2]
-        macros[idx] = {"repeat": a.repeat, "actions": acts, "name": ""}
+        macros[idx] = entry
     else:
         idx = len(macros)
-        macros.append({"repeat": a.repeat, "actions": acts, "name": ""})
+        macros.append(entry)
     blob = build_macro_blob(macros)
     cap = kb.macro_capacity()
     if len(blob) > cap:
-        sys.exit(f"macros ocupariam {len(blob)} bytes; a memória tem {cap}")
+        raise ValueError(f"as macros ocupariam {len(blob)} bytes; a memória tem {cap}")
     km[pos * 3:pos * 3 + 3] = bytes([0x05, 0x01, idx])
+    # Ordem importa: a macro é gravada antes de a tecla passar a apontar para ela.
     kb.begin()
     try:
         kb.write_macros(blob)
         kb.write_keymap(p, bytes(km))
     finally:
         kb.end()
-    print(f"macro {idx} ({len(acts)} ações) gravada na tecla {a.key}, perfil {p}")
+    return idx
 
 
-def cmd_macro_clear(kb: SGK3, a) -> None:
-    p = target_profile(kb, a)
-    pos = matrix_position(a.key)
+def macro_clear(kb: SGK3, p: int, key: str) -> None:
+    """Tira a macro da tecla; remove a macro órfã e reindexa as outras."""
+    pos = matrix_position(key)
     keymaps = [kb.read_keymap(q) for q in range(PROFILES)]
-    cur = keymaps[p][pos * 3:pos * 3 + 3]
-    if not (cur[0] == 0x05 and cur[1] == 0x01):
-        sys.exit(f"a tecla {a.key} não tem macro no perfil {p}")
+    if not _is_macro(keymaps[p][pos * 3:pos * 3 + 3]):
+        raise ValueError(f"a tecla {key} não tem macro no perfil {p}")
     keymaps[p][pos * 3:pos * 3 + 3] = FACTORY_KEYMAP[pos * 3:pos * 3 + 3]
     macros = parse_macro_blob(kb.read_macros())
     users = _macro_users(keymaps)
     keep = [i for i in range(len(macros)) if i in users]
-    remap = {old: new for new, old in enumerate(keep)}
+    new_index = {old: new for new, old in enumerate(keep)}
     for old, uses in users.items():
         for q, ps in uses:
-            keymaps[q][ps * 3 + 2] = remap[old]
+            keymaps[q][ps * 3 + 2] = new_index[old]
+    # Ordem importa: primeiro o mapa (a tecla deixa de apontar para a macro),
+    # depois a memória de macros. Se o teclado reiniciar no meio, sobra no
+    # máximo uma macro órfã, que é inofensiva - nunca uma tecla apontando para
+    # uma macro que não existe.
     kb.begin()
     try:
-        kb.write_macros(build_macro_blob([macros[i] for i in keep]))
         for q in range(PROFILES):
             kb.write_keymap(q, bytes(keymaps[q]))
+        kb.write_macros(build_macro_blob([macros[i] for i in keep]))
     finally:
         kb.end()
-    print(f"tecla {a.key} voltou ao padrão no perfil {p}")
 
 
 CONSUMER = {"volup": 0x00E9, "voldown": 0x00EA, "mute": 0x00E2,
@@ -738,57 +778,51 @@ def describe_entry(e: bytes) -> str:
     if e[0] == 0x03:
         u = int.from_bytes(e[1:3], "little")
         return next((k for k, v in CONSUMER.items() if v == u), f"multimídia 0x{u:04x}")
-    if e[0] == 0x05 and e[1] == 0x01:
+    if _is_macro(e):
         return f"macro {e[2]}"
     if e[0] == 0x05 and e[1] == 0x02:
         return "Fn"
     return e.hex(" ")
 
 
-def cmd_remap_list(kb: SGK3, a) -> None:
-    profiles = [a.profile] if a.profile is not None else range(PROFILES)
-    for p in profiles:
-        km = kb.read_keymap(p)
-        diffs = []
-        for pos in range(KEYMAP_SIZE // 3):
-            cur, fac = bytes(km[pos * 3:pos * 3 + 3]), FACTORY_KEYMAP[pos * 3:pos * 3 + 3]
-            if cur != fac and 0xFF not in cur[1:]:  # ff = nunca gravado (usa o padrão)
-                diffs.append(f"  {_pos_name(pos)} -> {describe_entry(cur)}")
-        print(f"perfil {p}: " + ("igual à fábrica" if not diffs else ""))
-        for d in diffs:
-            print(d)
+def remap_diffs(kb: SGK3, p: int) -> list[tuple[str, str]]:
+    """[(tecla, descrição do que ela faz)] para as teclas diferentes da fábrica."""
+    km = kb.read_keymap(p)
+    out = []
+    for pos in range(KEYMAP_SIZE // 3):
+        cur, fac = bytes(km[pos * 3:pos * 3 + 3]), FACTORY_KEYMAP[pos * 3:pos * 3 + 3]
+        if cur != fac and 0xFF not in cur[1:]:  # ff = nunca gravado (usa o padrão)
+            out.append((_pos_name(pos), describe_entry(cur)))
+    return out
 
 
-def cmd_remap_set(kb: SGK3, a) -> None:
-    p = target_profile(kb, a)
-    pos = matrix_position(a.key)
-    entry = target_entry(a.target)
+def remap_set(kb: SGK3, p: int, key: str, target: str) -> str:
+    pos = matrix_position(key)
+    entry = target_entry(target)
     km = kb.read_keymap(p)
     cur = bytes(km[pos * 3:pos * 3 + 3])
-    if cur[0] == 0x05 and cur[1] == 0x01:
-        sys.exit(f"a tecla {a.key} tem a macro {cur[2]}; rode 'macro clear {a.key}' antes")
+    if _is_macro(cur):
+        raise ValueError(f"a tecla {key} tem a macro {cur[2]}; tire a macro antes")
     km[pos * 3:pos * 3 + 3] = entry
     kb.begin()
     try:
         kb.write_keymap(p, bytes(km))
     finally:
         kb.end()
-    print(f"perfil {p}: {a.key} -> {describe_entry(entry)}")
+    return describe_entry(entry)
 
 
-def cmd_remap_reset(kb: SGK3, a) -> None:
-    p = target_profile(kb, a)
+def remap_reset(kb: SGK3, p: int, key: str | None = None) -> None:
+    """Volta `key` (ou o mapa inteiro, se key=None) ao padrão de fábrica."""
     km = kb.read_keymap(p)
-    if a.all:
-        if any(km[i * 3] == 0x05 and km[i * 3 + 1] == 0x01 for i in range(KEYMAP_SIZE // 3)):
-            sys.exit("o perfil tem macros em teclas; tire-as com 'macro clear' antes")
+    if key is None:
+        if any(_is_macro(km[i * 3:i * 3 + 3]) for i in range(KEYMAP_SIZE // 3)):
+            raise ValueError("o perfil tem macros em teclas; tire-as antes")
         new = FACTORY_KEYMAP
     else:
-        if not a.key:
-            sys.exit("informe a tecla ou --all")
-        pos = matrix_position(a.key)
-        if km[pos * 3] == 0x05 and km[pos * 3 + 1] == 0x01:
-            sys.exit(f"a tecla {a.key} tem macro; use 'macro clear {a.key}'")
+        pos = matrix_position(key)
+        if _is_macro(km[pos * 3:pos * 3 + 3]):
+            raise ValueError(f"a tecla {key} tem macro; tire a macro antes")
         km[pos * 3:pos * 3 + 3] = FACTORY_KEYMAP[pos * 3:pos * 3 + 3]
         new = bytes(km)
     kb.begin()
@@ -796,6 +830,57 @@ def cmd_remap_reset(kb: SGK3, a) -> None:
         kb.write_keymap(p, new)
     finally:
         kb.end()
+
+
+# --- comandos da CLI ---
+
+def cmd_macro_list(kb: SGK3, a) -> None:
+    macros = list_macros(kb)
+    if not macros:
+        print("nenhuma macro gravada")
+    for i, m in enumerate(macros):
+        keys = ", ".join(f"{k} (perfil {p})" for p, k in m["keys"])
+        print(f"macro {i}: repetições={m['repeat']} teclas=[{keys or 'nenhuma'}]"
+              + (f" nome={m['name']!r}" if m["name"] else ""))
+        for act in m["actions"]:
+            print("   ", describe_action(*act))
+
+
+def cmd_macro_set(kb: SGK3, a) -> None:
+    p = target_profile(kb, a)
+    if a.text is not None:
+        acts = text_events(a.text, a.delay)
+    else:
+        acts = [act for combo in a.keys for act in parse_combo(combo, a.delay)]
+    idx = macro_set(kb, p, a.key, acts, a.repeat)
+    print(f"macro {idx} ({len(acts)} ações) gravada na tecla {a.key}, perfil {p}")
+
+
+def cmd_macro_clear(kb: SGK3, a) -> None:
+    p = target_profile(kb, a)
+    macro_clear(kb, p, a.key)
+    print(f"tecla {a.key} voltou ao padrão no perfil {p}")
+
+
+def cmd_remap_list(kb: SGK3, a) -> None:
+    profiles = [a.profile] if a.profile is not None else range(PROFILES)
+    for p in profiles:
+        diffs = remap_diffs(kb, p)
+        print(f"perfil {p}: " + ("igual à fábrica" if not diffs else ""))
+        for k, d in diffs:
+            print(f"  {k} -> {d}")
+
+
+def cmd_remap_set(kb: SGK3, a) -> None:
+    p = target_profile(kb, a)
+    print(f"perfil {p}: {a.key} -> {remap_set(kb, p, a.key, a.target)}")
+
+
+def cmd_remap_reset(kb: SGK3, a) -> None:
+    p = target_profile(kb, a)
+    if not a.all and not a.key:
+        raise ValueError("informe a tecla ou --all")
+    remap_reset(kb, p, None if a.all else a.key)
     print(f"perfil {p}: " + ("mapa inteiro de fábrica" if a.all else f"{a.key} de volta ao padrão"))
 
 
@@ -910,7 +995,8 @@ def main(argv=None) -> int:
         return 1
     except OSError as e:
         if e.errno in (errno.ENODEV, errno.EIO):
-            print("erro: teclado desconectado", file=sys.stderr)
+            print("erro: o teclado se desconectou (ou reiniciou) durante a operação; "
+                  "confira o estado com 'info', 'macro list' e 'remap list'", file=sys.stderr)
             return 1
         raise
     return 0
