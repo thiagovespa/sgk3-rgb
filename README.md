@@ -18,6 +18,11 @@ reboot and on other computers.
 
 The protocol is documented in [PROTOCOL.md](PROTOCOL.md).
 
+**OpenRGB:** the lighting protocol is OpenRGB's existing "EVision" driver; only
+the PID was missing. Support was proposed in
+[OpenRGB !3957](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3957)
+(open, not merged yet). Macros and remapping are only in this tool.
+
 ## Install
 
 ```sh
