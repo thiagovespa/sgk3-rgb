@@ -55,6 +55,11 @@ Without the rule, run the script with `sudo`.
 ./sgk3.py restore original.json
 ```
 
+> **Every write goes to the keyboard's flash memory.** The firmware has no
+> "direct" (volatile) mode, so a script that calls `colors` or `mode` in a loop
+> to animate effects wears the flash out and briefly interrupts typing. Set a
+> look once and let the keyboard's built-in effects do the animation.
+
 Commands act on the active profile unless you pass `-p N`. Add `-v` to print
 the raw packets.
 
