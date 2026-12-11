@@ -63,7 +63,9 @@ Tested on one SGK3 with the ABNT2 (Brazilian) layout.
 **Ranges:**
 * Brightness: `0` (off) to `5` (maximum, the factory default). Values above 5
   are accepted but come out dimmer, so the tool rejects them.
-* Speed: `0` is the fastest; higher values are slower. Values 0–4 were tested.
+* Speed: `0` is the fastest, and each level is slower by a fixed step. In
+  Breathing mode one cycle took 1.64 s at 0, 11.4 s at 4, 14.0 s at 5,
+  16.6 s at 6 and 26.5 s at 10 (≈ 1.6 s + 2.5 s per level), with no cap seen.
 
 **Not done yet:**
 * USB polling rate: the field is known, but the value mapping isn't confirmed.

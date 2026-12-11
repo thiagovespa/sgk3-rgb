@@ -76,7 +76,7 @@ There are 3 profiles of `0x2a` bytes each, at offset `profile * 0x2a`.
 |---|---|---|
 | `00` | mode | see table below |
 | `01` | brightness | `0` (off) to `5` (max, factory default). The firmware accepts 6–8, but they come out dimmer than 5 |
-| `02` | speed | `0` = fastest, higher = slower; 0–4 tested |
+| `02` | speed | `0` = fastest. Linear: in Breathing mode, one cycle ≈ 1.6 s + 2.5 s × speed (measured 0, 4, 5, 6, 10; no cap seen) |
 | `03` | direction | `00` / `ff` |
 | `04` | random/rainbow colour | `00` = use colour below, `01` = random |
 | `05..07` | colour | R, G, B |

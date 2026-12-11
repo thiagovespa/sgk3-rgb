@@ -434,7 +434,8 @@ def main(argv=None) -> int:
     s.add_argument("-r", "--random", action="store_true", help="cores aleatórias/arco-íris")
     s.add_argument("-b", "--brightness", type=int, choices=range(6), metavar="0-5",
                    help="0 = apagado, 5 = máximo (padrão de fábrica)")
-    s.add_argument("-s", "--speed", type=int, help="0 = mais rápido; maior = mais lento")
+    s.add_argument("-s", "--speed", type=int, choices=range(256), metavar="0-255",
+                   help="0 = mais rápido; cada nível soma ~2,5 s ao ciclo (respiração)")
     s.add_argument("-d", "--direction", choices=["left", "right"])
     s.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
     s.set_defaults(fn=cmd_mode)
@@ -443,7 +444,8 @@ def main(argv=None) -> int:
     s.add_argument("-c", "--color", type=parse_color)
     s.add_argument("-b", "--brightness", type=int, choices=range(6), metavar="0-5",
                    help="0 = apagado, 5 = máximo (padrão de fábrica)")
-    s.add_argument("-s", "--speed", type=int, help="0 = mais rápido; maior = mais lento")
+    s.add_argument("-s", "--speed", type=int, choices=range(256), metavar="0-255",
+                   help="0 = mais rápido; cada nível soma ~2,5 s ao ciclo (respiração)")
     s.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
     s.set_defaults(fn=cmd_set)
 
