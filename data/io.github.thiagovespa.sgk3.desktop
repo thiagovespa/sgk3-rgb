@@ -10,6 +10,6 @@ Exec=sgk3-gui
 Icon=input-keyboard
 Terminal=false
 Categories=Settings;HardwareSettings;
-Keywords=keyboard;rgb;lighting;backlight;macro;remap;sharkoon;skiller;sgk3;gamer;
+Keywords=keyboard;teclado;rgb;lighting;iluminação;backlight;luz;macro;remap;teclas;sharkoon;skiller;sgk3;gamer;
 Keywords[pt_BR]=teclado;rgb;iluminação;luz;macro;teclas;sharkoon;skiller;sgk3;gamer;
 StartupWMClass=io.github.thiagovespa.sgk3

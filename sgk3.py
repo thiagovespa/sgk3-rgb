@@ -8,7 +8,7 @@ Só usa a biblioteca padrão: fala com o teclado via /dev/hidrawN.
 """
 from __future__ import annotations
 
-__version__ = "0.1.1"
+__version__ = "0.1.2"
 
 import argparse
 import errno
