@@ -1,0 +1,34 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "sgk3-rgb"
+version = "0.1.0"
+description = "Lighting, macros and key remapping for the Sharkoon SKILLER MECH SGK3 keyboard on Linux"
+readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
+requires-python = ">=3.10"
+authors = [{ name = "Thiago Vespa", email = "thiago@thiagovespa.com.br" }]
+keywords = ["keyboard", "rgb", "sharkoon", "sgk3", "hidraw", "macro"]
+classifiers = [
+    "Operating System :: POSIX :: Linux",
+    "Environment :: X11 Applications :: GTK",
+    "Topic :: System :: Hardware",
+]
+# The command-line tool needs only the standard library. The GUI also needs
+# PyGObject with GTK 4 and libadwaita, which come from the distribution.
+
+[project.urls]
+Homepage = "https://github.com/thiagovespa/sgk3-rgb"
+Issues = "https://github.com/thiagovespa/sgk3-rgb/issues"
+
+[project.scripts]
+sgk3 = "sgk3:main"
+
+[project.gui-scripts]
+sgk3-gui = "sgk3_gui:main"
+
+[tool.setuptools]
+py-modules = ["sgk3", "sgk3_gui"]

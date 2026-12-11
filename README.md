@@ -25,6 +25,18 @@ the PID was missing. Support was proposed in
 
 ## Install
 
+**Gentoo**, from the [vespa overlay](https://github.com/thiagovespa/vespa-overlay):
+
+```sh
+sudo eselect repository enable vespa && sudo emaint sync -r vespa
+sudo emerge app-misc/sgk3-rgb        # USE=gui (default) adds the graphical interface
+```
+
+The package installs the `sgk3` and `sgk3-gui` commands, the menu entry and the
+udev rule.
+
+**From source:**
+
 ```sh
 git clone https://github.com/thiagovespa/sgk3-rgb && cd sgk3-rgb
 sudo cp 70-sgk3.rules /etc/udev/rules.d/

@@ -8,6 +8,8 @@ Só usa a biblioteca padrão: fala com o teclado via /dev/hidrawN.
 """
 from __future__ import annotations
 
+__version__ = "0.1.0"
+
 import argparse
 import errno
 import glob
@@ -980,6 +982,7 @@ def main(argv=None) -> int:
     ap = argparse.ArgumentParser(prog="sgk3", description=__doc__.splitlines()[0])
     ap.add_argument("--device", help="caminho do hidraw (padrão: autodetectar)")
     ap.add_argument("-v", "--verbose", action="store_true", help="mostra os pacotes")
+    ap.add_argument("--version", action="version", version=f"sgk3 {__version__}")
     sub = ap.add_subparsers(dest="cmd", required=True)
 
     s = sub.add_parser("info", help="mostra perfil ativo e config dos 3 perfis (só leitura)")

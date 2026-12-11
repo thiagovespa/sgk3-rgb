@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=SGK3
+GenericName=Keyboard settings
+GenericName[pt_BR]=Configuração do teclado
+Comment=Lighting, macros and keys of the Sharkoon SKILLER MECH SGK3
+Comment[pt_BR]=Iluminação, macros e teclas do Sharkoon SKILLER MECH SGK3
+Exec=sgk3-gui
+Icon=input-keyboard
+Terminal=false
+Categories=Settings;HardwareSettings;
+Keywords=keyboard;rgb;sharkoon;macro;teclado;
+StartupWMClass=io.github.thiagovespa.sgk3
