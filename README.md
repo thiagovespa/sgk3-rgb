@@ -60,8 +60,12 @@ Tested on one SGK3 with the ABNT2 (Brazilian) layout.
 * per-key colours
 * the bottom-row LED map
 
+**Ranges:**
+* Brightness: `0` turns the lights off; higher values are brighter. The factory
+  default is 5, and 6 is still brighter. The maximum hasn't been tested.
+* Speed: `0` is the fastest; higher values are slower. Values 0–4 were tested.
+
 **Not done yet:**
-* Exact brightness and speed ranges.
 * USB polling rate: the field is known, but the value mapping isn't confirmed.
 * Key remapping and macros.
 
