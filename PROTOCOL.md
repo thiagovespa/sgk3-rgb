@@ -164,6 +164,10 @@ is **not** the LED index.
 
 The factory keymap of an ABNT2 unit is embedded in `sgk3.py` (`FACTORY_KEYMAP`).
 
+Verified on hardware: a key remapped to a key (`02 02`), to a modifier
+(`02 01`), to a consumer usage (`03`), and disabled (`02 00 00`). Writing the
+keymap alone, inside `01` … `02`, takes effect immediately.
+
 ## Macros (cmd 09/0a)
 
 There is a single macro area shared by all profiles. Its size is

@@ -710,6 +710,95 @@ def cmd_macro_clear(kb: SGK3, a) -> None:
     print(f"tecla {a.key} voltou ao padrão no perfil {p}")
 
 
+CONSUMER = {"volup": 0x00E9, "voldown": 0x00EA, "mute": 0x00E2,
+            "playpause": 0x00CD, "next": 0x00B5, "prev": 0x00B6, "stop": 0x00B7,
+            "mediaplayer": 0x0183, "mail": 0x018A, "calc": 0x0192,
+            "mypc": 0x0194, "www": 0x0223, "search": 0x0221}
+
+
+def target_entry(name: str) -> bytes:
+    n = name.lower()
+    if n in ("none", "off", "disable"):
+        return b"\x02\x00\x00"
+    if n in CONSUMER:
+        return bytes([0x03]) + CONSUMER[n].to_bytes(2, "little")
+    kind, val = resolve_key(n)
+    return bytes([0x02, kind, val])
+
+
+def describe_entry(e: bytes) -> str:
+    if e == b"\xff\xff\xff":
+        return "padrão (não gravado)"
+    if e == b"\x02\x00\x00":
+        return "desativada"
+    if e[0] == 0x02 and e[1] in (1, 2):
+        table = MODIFIERS if e[1] == 1 else HID
+        return next((k for k, v in table.items() if v == e[2] and k not in ABNT2_ALIASES),
+                    f"usage 0x{e[2]:02x}")
+    if e[0] == 0x03:
+        u = int.from_bytes(e[1:3], "little")
+        return next((k for k, v in CONSUMER.items() if v == u), f"multimídia 0x{u:04x}")
+    if e[0] == 0x05 and e[1] == 0x01:
+        return f"macro {e[2]}"
+    if e[0] == 0x05 and e[1] == 0x02:
+        return "Fn"
+    return e.hex(" ")
+
+
+def cmd_remap_list(kb: SGK3, a) -> None:
+    profiles = [a.profile] if a.profile is not None else range(PROFILES)
+    for p in profiles:
+        km = kb.read_keymap(p)
+        diffs = []
+        for pos in range(KEYMAP_SIZE // 3):
+            cur, fac = bytes(km[pos * 3:pos * 3 + 3]), FACTORY_KEYMAP[pos * 3:pos * 3 + 3]
+            if cur != fac and 0xFF not in cur[1:]:  # ff = nunca gravado (usa o padrão)
+                diffs.append(f"  {_pos_name(pos)} -> {describe_entry(cur)}")
+        print(f"perfil {p}: " + ("igual à fábrica" if not diffs else ""))
+        for d in diffs:
+            print(d)
+
+
+def cmd_remap_set(kb: SGK3, a) -> None:
+    p = target_profile(kb, a)
+    pos = matrix_position(a.key)
+    entry = target_entry(a.target)
+    km = kb.read_keymap(p)
+    cur = bytes(km[pos * 3:pos * 3 + 3])
+    if cur[0] == 0x05 and cur[1] == 0x01:
+        sys.exit(f"a tecla {a.key} tem a macro {cur[2]}; rode 'macro clear {a.key}' antes")
+    km[pos * 3:pos * 3 + 3] = entry
+    kb.begin()
+    try:
+        kb.write_keymap(p, bytes(km))
+    finally:
+        kb.end()
+    print(f"perfil {p}: {a.key} -> {describe_entry(entry)}")
+
+
+def cmd_remap_reset(kb: SGK3, a) -> None:
+    p = target_profile(kb, a)
+    km = kb.read_keymap(p)
+    if a.all:
+        if any(km[i * 3] == 0x05 and km[i * 3 + 1] == 0x01 for i in range(KEYMAP_SIZE // 3)):
+            sys.exit("o perfil tem macros em teclas; tire-as com 'macro clear' antes")
+        new = FACTORY_KEYMAP
+    else:
+        if not a.key:
+            sys.exit("informe a tecla ou --all")
+        pos = matrix_position(a.key)
+        if km[pos * 3] == 0x05 and km[pos * 3 + 1] == 0x01:
+            sys.exit(f"a tecla {a.key} tem macro; use 'macro clear {a.key}'")
+        km[pos * 3:pos * 3 + 3] = FACTORY_KEYMAP[pos * 3:pos * 3 + 3]
+        new = bytes(km)
+    kb.begin()
+    try:
+        kb.write_keymap(p, new)
+    finally:
+        kb.end()
+    print(f"perfil {p}: " + ("mapa inteiro de fábrica" if a.all else f"{a.key} de volta ao padrão"))
+
+
 def cmd_keys(_kb, _a) -> None:
     names: dict[int, list[str]] = {}
     for k, v in KEYMAP.items():
@@ -788,6 +877,23 @@ def main(argv=None) -> int:
     m.add_argument("key")
     m.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
     m.set_defaults(fn=cmd_macro_clear)
+
+    s = sub.add_parser("remap", help="troca a função de teclas (gravado no teclado)")
+    rsub = s.add_subparsers(dest="remap_cmd", required=True)
+    m = rsub.add_parser("list", help="mostra as teclas diferentes da fábrica")
+    m.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
+    m.set_defaults(fn=cmd_remap_list)
+    m = rsub.add_parser("set", help="faz TECLA agir como ALVO")
+    m.add_argument("key", help="tecla física (nome como em 'keys')")
+    m.add_argument("target", help="outra tecla, modificador, multimídia ("
+                   + ", ".join(CONSUMER) + ") ou none")
+    m.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
+    m.set_defaults(fn=cmd_remap_set)
+    m = rsub.add_parser("reset", help="volta uma tecla (ou --all) ao padrão de fábrica")
+    m.add_argument("key", nargs="?")
+    m.add_argument("--all", action="store_true")
+    m.add_argument("-p", "--profile", type=int, choices=range(PROFILES))
+    m.set_defaults(fn=cmd_remap_reset)
 
     s = sub.add_parser("keys", help="lista nomes de tecla e índices de LED")
     s.set_defaults(fn=cmd_keys, nodev=True)

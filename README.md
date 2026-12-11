@@ -9,6 +9,7 @@ the keyboard through `hidraw`.
   direction.
 * Set per-key RGB colours.
 * Choose the active profile (0–2).
+* Remap or disable keys.
 * Store macros in the keyboard (text or key sequences, with repeat and delay).
 * Back up and restore the keyboard's stored configuration.
 
@@ -46,6 +47,11 @@ Without the rule, run the script with `sudo`.
 ./sgk3.py macro set f12 --text ab --repeat 3 --delay 300
 ./sgk3.py macro list
 ./sgk3.py macro clear pause
+./sgk3.py remap set caps lctrl                       # Caps Lock acts as Ctrl
+./sgk3.py remap set scrlk mute                       # media key (volup, voldown, playpause, …)
+./sgk3.py remap set pause none                       # disable a key
+./sgk3.py remap list
+./sgk3.py remap reset caps                           # or: remap reset --all
 ./sgk3.py restore original.json
 ```
 
@@ -66,6 +72,7 @@ Tested on one SGK3 with the ABNT2 (Brazilian) layout.
 * per-key colours
 * the bottom-row LED map
 * macros: text, key combos, repeat and delay (stored in the keyboard)
+* key remapping: to another key, a modifier or a media key, or disabled
 
 **Ranges:**
 * Brightness: `0` (off) to `5` (maximum, the factory default). Values above 5
@@ -79,8 +86,6 @@ Tested on one SGK3 with the ABNT2 (Brazilian) layout.
   nothing measurable (see PROTOCOL.md).
 
 **Not done yet:**
-* Plain key remapping. The keymap format is documented, but there is no
-  command for it yet.
 * `--text` only knows the ABNT2 layout.
 
 Reports from other layouts (US, DE, …) are welcome. Open an issue with the
