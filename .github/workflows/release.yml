@@ -54,6 +54,9 @@ jobs:
   # workflow release.yml e ambiente "pypi".
   pypi:
     needs: [python]
+    # Pulado até a variável PYPI_PUBLISH=true existir no repositório
+    # (gh variable set PYPI_PUBLISH --body true), depois do cadastro no PyPI.
+    if: vars.PYPI_PUBLISH == 'true'
     runs-on: ubuntu-latest
     environment:
       name: pypi

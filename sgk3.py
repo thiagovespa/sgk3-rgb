@@ -8,7 +8,7 @@ Só usa a biblioteca padrão: fala com o teclado via /dev/hidrawN.
 """
 from __future__ import annotations
 
-__version__ = "0.1.4"
+__version__ = "0.1.5"
 
 import argparse
 import errno
@@ -1131,6 +1131,9 @@ def main(argv=None) -> int:
                    help="início do dia, HH:MM (padrão 07:00)")
     s.add_argument("--evening", type=_hhmm, default=_hhmm("18:00"),
                    help="início da noite, HH:MM (padrão 18:00)")
+    s.add_argument("--wait", type=int, default=0, metavar="SEGUNDOS",
+                   help="se o teclado ainda não estiver acessível (ex.: logo após o login), "
+                        "tenta de novo por até SEGUNDOS")
     s.set_defaults(fn=cmd_auto)
 
     s = sub.add_parser("keys", help="lista nomes de tecla e índices de LED")
@@ -1141,7 +1144,18 @@ def main(argv=None) -> int:
         if getattr(a, "nodev", False):
             a.fn(None, a)
             return 0
-        with SGK3(a.device, a.verbose) as kb:
+        # --wait (sgk3 auto): logo após o login a permissão do hidraw (uaccess)
+        # pode ainda não ter sido aplicada; tenta de novo até o prazo.
+        deadline = time.monotonic() + getattr(a, "wait", 0)
+        while True:
+            try:
+                kb = SGK3(a.device, a.verbose)
+                break
+            except DeviceError:
+                if time.monotonic() >= deadline:
+                    raise
+                time.sleep(2)
+        with kb:
             a.fn(kb, a)
     except (DeviceError, ValueError) as e:
         print(f"erro: {e}", file=sys.stderr)

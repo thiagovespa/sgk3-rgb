@@ -6,4 +6,6 @@ Documentation=https://github.com/thiagovespa/sgk3-rgb
 Type=oneshot
 # Profiles are 0-based: 0 = day (Profile 1), 1 = night (Profile 2).
 # If another profile is active (e.g. the gamer profile), nothing changes.
-ExecStart=/usr/bin/sgk3 auto --day 0 --night 1 --morning 07:00 --evening 18:00
+# --wait: right after login the hidraw permission (uaccess) may not be applied yet.
+ExecStart=/usr/bin/sgk3 auto --day 0 --night 1 --morning 07:00 --evening 18:00 --wait 120
+TimeoutStartSec=180
