@@ -1,0 +1,13 @@
+[Unit]
+Description=Switch the SGK3 keyboard between its day and night profiles
+
+[Timer]
+# Keep these in step with --morning and --evening in sgk3-auto.service.
+OnCalendar=*-*-* 07:00:00
+OnCalendar=*-*-* 18:00:00
+# Also right after login, and after a missed run (computer off or suspended).
+OnStartupSec=15s
+Persistent=true
+
+[Install]
+WantedBy=timers.target

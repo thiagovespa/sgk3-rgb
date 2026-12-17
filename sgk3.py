@@ -8,7 +8,7 @@ Só usa a biblioteca padrão: fala com o teclado via /dev/hidrawN.
 """
 from __future__ import annotations
 
-__version__ = "0.1.3"
+__version__ = "0.1.4"
 
 import argparse
 import errno
@@ -972,6 +972,38 @@ def cmd_gamer_setup(kb: SGK3, a) -> None:
     print(f"use 'gamer on' para ativá-lo e 'gamer off' para voltar")
 
 
+def _hhmm(text: str):
+    import datetime
+    try:
+        h, m = text.split(":")
+        return datetime.time(int(h), int(m))
+    except ValueError:
+        raise argparse.ArgumentTypeError(f"horário inválido: {text} (use HH:MM)")
+
+
+def auto_profile(now, morning, evening, day: int, night: int) -> int:
+    """Perfil que deve estar ativo no horário `now`."""
+    if morning <= evening:
+        is_day = morning <= now < evening
+    else:  # dia atravessando a meia-noite (incomum, mas aceito)
+        is_day = now >= morning or now < evening
+    return day if is_day else night
+
+
+def cmd_auto(kb: SGK3, a) -> None:
+    import datetime
+    want = auto_profile(datetime.datetime.now().time(), a.morning, a.evening, a.day, a.night)
+    cur = kb.active_profile()
+    if cur not in (a.day, a.night):
+        print(f"perfil ativo é {cur} (nem o de dia nem o de noite); não mexi")
+        return
+    if cur == want:
+        print(f"perfil {cur} já é o certo para agora")
+        return
+    kb.set_active_profile(want)
+    print(f"perfil ativo: {cur} -> {want}")
+
+
 def cmd_keys(_kb, _a) -> None:
     names: dict[int, list[str]] = {}
     for k, v in KEYMAP.items():
@@ -1088,6 +1120,18 @@ def main(argv=None) -> int:
     m = gsub.add_parser("undo", help="tira teclas desativadas e macros do modo gamer do perfil")
     m.add_argument("-p", "--profile", type=int, choices=range(PROFILES), default=GAMER_PROFILE)
     m.set_defaults(fn=lambda kb, a: (gamer_undo(kb, a.profile), print("modo gamer desfeito")))
+
+    s = sub.add_parser("auto", help="ativa o perfil de dia ou de noite conforme a hora "
+                                    "(para rodar por timer; não mexe se outro perfil estiver ativo)")
+    s.add_argument("--day", type=int, choices=range(PROFILES), default=0,
+                   help="perfil de dia (padrão 0)")
+    s.add_argument("--night", type=int, choices=range(PROFILES), default=1,
+                   help="perfil de noite (padrão 1)")
+    s.add_argument("--morning", type=_hhmm, default=_hhmm("07:00"),
+                   help="início do dia, HH:MM (padrão 07:00)")
+    s.add_argument("--evening", type=_hhmm, default=_hhmm("18:00"),
+                   help="início da noite, HH:MM (padrão 18:00)")
+    s.set_defaults(fn=cmd_auto)
 
     s = sub.add_parser("keys", help="lista nomes de tecla e índices de LED")
     s.set_defaults(fn=cmd_keys, nodev=True)

@@ -82,6 +82,22 @@ already have. It has five tabs:
 The profile selector is in the header bar. Nothing is written to the keyboard
 until you click *Apply*.
 
+## Day and night profiles
+
+`sgk3 auto` activates one profile during the day and another at night. A
+systemd user timer can run it at 07:00 and 18:00, and also at login:
+
+```sh
+mkdir -p ~/.config/systemd/user
+cp data/systemd/sgk3-auto.service data/systemd/sgk3-auto.timer ~/.config/systemd/user/
+systemctl --user daemon-reload
+systemctl --user enable --now sgk3-auto.timer
+```
+
+Adjust the hours in both files. If another profile is active, such as the gamer
+profile, `sgk3 auto` leaves it alone. Each switch writes only one byte to the
+keyboard.
+
 ## Gamer mode
 
 Profile 3 becomes the gaming profile:
