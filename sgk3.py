@@ -8,7 +8,7 @@ Só usa a biblioteca padrão: fala com o teclado via /dev/hidrawN.
 """
 from __future__ import annotations
 
-__version__ = "0.1.5"
+__version__ = "0.1.6"
 
 import argparse
 import errno
@@ -1147,13 +1147,18 @@ def main(argv=None) -> int:
         # --wait (sgk3 auto): logo após o login a permissão do hidraw (uaccess)
         # pode ainda não ter sido aplicada; tenta de novo até o prazo.
         deadline = time.monotonic() + getattr(a, "wait", 0)
+        warned = False
         while True:
             try:
                 kb = SGK3(a.device, a.verbose)
                 break
-            except DeviceError:
+            except DeviceError as e:
                 if time.monotonic() >= deadline:
                     raise
+                if not warned:  # uma linha só, para o log mostrar o que está havendo
+                    print(f"aguardando acesso ao teclado: {e} "
+                          f"(tentando de novo por até {a.wait} s)", file=sys.stderr)
+                    warned = True
                 time.sleep(2)
         with kb:
             a.fn(kb, a)
