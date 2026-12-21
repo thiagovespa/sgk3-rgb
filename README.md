@@ -19,9 +19,10 @@ reboot and on other computers.
 The protocol is documented in [PROTOCOL.md](https://github.com/thiagovespa/sgk3-rgb/blob/master/PROTOCOL.md).
 
 **OpenRGB:** the lighting protocol is OpenRGB's existing "EVision" driver; only
-the PID was missing. Support was proposed in
-[OpenRGB !3957](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3957)
-(open, not merged yet). Macros and remapping are only in this tool.
+the PID was missing. It was added in
+[OpenRGB !3957](https://gitlab.com/CalcProgrammer1/OpenRGB/-/merge_requests/3957),
+merged on 2026-12-12 and labelled for release 1.2; until then, use a build from
+`master`. Macros and remapping are only in this tool.
 
 ## Install
 
