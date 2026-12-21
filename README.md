@@ -1,20 +1,26 @@
 # sgk3-rgb
 
-Linux lighting control for the **Sharkoon SKILLER MECH SGK3** keyboard
-(USB `0c45:8513`). The vendor ships a Windows-only tool, and it doesn't run
-under Wine. This is a single Python script with no dependencies that talks to
-the keyboard through `hidraw`.
+Lighting, macros and key remapping on Linux for the **Sharkoon SKILLER MECH
+SGK3** keyboard (USB `0c45:8513`). Sharkoon only ships a Windows tool, and it
+doesn't run under Wine. sgk3-rgb replaces it with a command-line tool and a
+GTK 4 interface that talk to the keyboard through `hidraw`.
+
+![The SGK3 lit up](docs/images/keyboard.jpg)
 
 * Switch between the 19 built-in effects, with colour, brightness, speed and
   direction.
-* Set per-key RGB colours.
-* Choose the active profile (0–2).
+* Paint per-key colours on a drawing of the keyboard.
+* Store macros in the keyboard: text or key sequences, with repeat and delay.
 * Remap or disable keys.
-* Store macros in the keyboard (text or key sequences, with repeat and delay).
+* Use the three profiles, with a one-click gamer profile and an automatic
+  day/night switch.
 * Back up and restore the keyboard's stored configuration.
 
+![Per-key colours of the gamer profile in sgk3-gui](docs/images/gui-per-key.png)
+
 Everything is stored in the keyboard's own memory, so settings persist after a
-reboot and on other computers.
+reboot and on other computers. The command-line tool needs only the Python
+standard library.
 
 The protocol is documented in [PROTOCOL.md](https://github.com/thiagovespa/sgk3-rgb/blob/master/PROTOCOL.md).
 
@@ -242,7 +248,8 @@ binaries or assets are in this repository. Not affiliated with Sharkoon.
 
 ## Em português
 
-Controle de iluminação do Sharkoon SKILLER MECH SGK3 no Linux. Instale a regra
+Iluminação, macros e remapeamento de teclas do Sharkoon SKILLER MECH SGK3 no
+Linux, com linha de comando e interface gráfica. Instale a regra
 udev como acima e use `./sgk3.py`. Os nomes de tecla do ABNT2 também funcionam:
 `cedilha`, `til`, `acento`, `abre_colchete`, `fecha_colchete`,
 `barra_invertida`, `altgr`.
