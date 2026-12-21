@@ -116,6 +116,54 @@ Profile 3 becomes the gaming profile:
 ./sgk3.py gamer undo                            # remove its disabled keys and macros
 ```
 
+## Built-in Fn shortcuts
+
+These shortcuts are handled by the keyboard firmware itself, so they work
+without this tool and on any computer. The **Fn** key is the one with the
+Skiller dragon logo, between AltGr and Menu. This list comes from the official
+Sharkoon manual.
+
+**Media (Fn + F1–F12)**
+
+| Shortcut | Action | Shortcut | Action |
+|---|---|---|---|
+| Fn + F1 | Media player | Fn + F7 | Play/Pause |
+| Fn + F2 | Volume down | Fn + F8 | Next track |
+| Fn + F3 | Volume up | Fn + F9 | E-mail |
+| Fn + F4 | Mute | Fn + F10 | Web browser |
+| Fn + F5 | Stop | Fn + F11 | Calculator |
+| Fn + F6 | Previous track | Fn + F12 | Search |
+
+**Lighting**
+
+| Shortcut | Action |
+|---|---|
+| Fn + `` ` `` (key left of 1) | Custom (per-key) lighting |
+| Fn + `-` / Fn + `=` | Effect speed down / up |
+| Fn + Insert / Home / PgUp | Effects 1–3 / 4–6 / 7–9 (each press steps to the next) |
+| Fn + Delete / End / PgDn | Effects 10–12 / 13–15 / 16–17 |
+| Fn + ↑ / Fn + ↓ | Brightness up / down |
+| Fn + ← | Change the effect direction |
+| Fn + → | Switch between rainbow and single colour |
+
+**Other**
+
+| Shortcut | Action |
+|---|---|
+| Fn + Windows | Lock / unlock the Windows key |
+| Fn + W | Swap WASD and the arrow keys |
+| Fn + Pause | Switch between N-key and 6-key rollover |
+
+Things to know:
+
+* **Fn + Windows locks the Windows key on every profile.** If the key stops
+  working outside the gamer profile, press Fn + Windows again.
+* **Fn + W swaps WASD and the arrows** until you press it again.
+* **The lighting shortcuts change the active profile directly in the
+  keyboard.** `sgk3 auto` and the day/night timer only switch which profile is
+  active, so they do not undo these changes; use `sgk3 info` to see them.
+* The manual lists no Fn shortcut for switching profiles.
+
 ## Usage
 
 ```sh
@@ -198,6 +246,10 @@ Controle de iluminação do Sharkoon SKILLER MECH SGK3 no Linux. Instale a regra
 udev como acima e use `./sgk3.py`. Os nomes de tecla do ABNT2 também funcionam:
 `cedilha`, `til`, `acento`, `abre_colchete`, `fecha_colchete`,
 `barra_invertida`, `altgr`.
+
+Os atalhos do próprio teclado (Fn = tecla do dragão) estão na seção
+*Built-in Fn shortcuts*. Atenção a dois deles: **Fn + Windows** trava a tecla
+Windows e **Fn + W** troca WASD com as setas; apertar de novo desfaz.
 
 ## License
 
